@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Info, KeyRound, PauseCircle, PlayCircle, ShieldAlert } from "lucide-react";
+import { Info, PauseCircle, PlayCircle, ShieldAlert } from "lucide-react";
 
 import { setAgentStatus } from "@/lib/api";
 import type { AgentProfile, TrustEvent } from "@/types/mesh";
@@ -168,9 +168,8 @@ export default function AgentsPanel({ agents, trustEvents, onRefresh }: AgentsPa
                   )}
 
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                    <span className="inline-flex items-center gap-1 font-mono text-emerald-300">
-                      <KeyRound className="h-3.5 w-3.5" />
-                      ID · {a.public_key_fingerprint.slice(-8)}
+                    <span className="text-slate-400">
+                      {a.tasks_completed} jobs completed
                     </span>
                     <span
                       className={`rounded-full px-2.5 py-0.5 font-semibold capitalize ${
@@ -194,9 +193,6 @@ export default function AgentsPanel({ agents, trustEvents, onRefresh }: AgentsPa
                         {SCOPE_LABELS[scope] ?? scope}
                       </span>
                     ))}
-                    <span className="ml-auto text-[11px] text-slate-400">
-                      {a.tasks_completed} jobs
-                    </span>
                   </div>
                 </div>
 
@@ -271,41 +267,131 @@ export default function AgentsPanel({ agents, trustEvents, onRefresh }: AgentsPa
           </div>
         </div>
 
-        {/* Visual Trust Change Bars (up = emerald, down = rose, blocked 0 = slate) */}
-        {recentDeltas.length > 0 && (
-          <div className="mb-5 rounded-xl border border-slate-800 bg-slate-950/60 p-3">
-            <div className="mb-2 text-[11px] font-medium text-slate-400">
-              Recent Trust Changes (oldest → newest)
-            </div>
-            <div className="flex h-20 items-center gap-1.5">
-              {recentDeltas.map((ev) => {
-                const abs = Math.min(20, Math.abs(ev.delta));
-                const h = ev.delta === 0 ? 6 : Math.max(14, (abs / 15) * 34);
-                return (
-                  <div
-                    key={ev.id}
-                    className="group relative flex flex-1 flex-col items-center justify-center"
-                    title={`${ev.agent_id}: ${ev.delta >= 0 ? `+${ev.delta}` : ev.delta} (${EVENT_LABELS[ev.event_type] ?? ev.event_type})`}
-                  >
-                    {ev.delta > 0 ? (
-                      <div
-                        className="w-full max-w-[26px] rounded-t-md bg-emerald-500 transition-all"
-                        style={{ height: `${h}px`, marginBottom: `${h}px` }}
+        {/* Smooth SVG Trust Score Line Chart */}
+        {recentDeltas.length > 0 && (() => {
+          const w = 640;
+          const h = 150;
+          const padL = 34;
+          const padR = 16;
+          const padT = 14;
+          const padB = 20;
+          const innerW = w - padL - padR;
+          const innerH = h - padT - padB;
+          const toX = (i: number) =>
+            recentDeltas.length === 1
+              ? padL + innerW / 2
+              : padL + (i / (recentDeltas.length - 1)) * innerW;
+          const toY = (score: number) =>
+            padT + innerH - (Math.max(0, Math.min(100, score)) / 100) * innerH;
+
+          const points = recentDeltas.map((ev, i) => ({
+            x: toX(i),
+            y: toY(ev.score_after),
+            ev,
+          }));
+          const linePath = points
+            .map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
+            .join(" ");
+          const areaPath =
+            points.length > 1
+              ? `${linePath} L ${points[points.length - 1].x.toFixed(1)} ${(padT + innerH).toFixed(1)} L ${points[0].x.toFixed(1)} ${(padT + innerH).toFixed(1)} Z`
+              : "";
+          const y30 = toY(30);
+
+          return (
+            <div className="mb-4 rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <span className="font-medium text-slate-300">
+                  Trust Score Trend (oldest → newest)
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-rose-300">
+                  <span className="inline-block h-0.5 w-3 border-t border-dashed border-rose-400" />
+                  Auto-pause line (30)
+                </span>
+              </div>
+              <svg viewBox={`0 0 ${w} ${h}`} className="h-auto w-full">
+                <defs>
+                  <linearGradient id="trustAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.28" />
+                    <stop offset="100%" stopColor="#3b82f6" stopOpacity="0.02" />
+                  </linearGradient>
+                </defs>
+
+                {/* Horizontal guide lines */}
+                {[100, 50, 0].map((val) => {
+                  const y = toY(val);
+                  return (
+                    <g key={val}>
+                      <line
+                        x1={padL}
+                        y1={y}
+                        x2={w - padR}
+                        y2={y}
+                        stroke="#1e293b"
+                        strokeWidth="1"
                       />
-                    ) : ev.delta < 0 ? (
-                      <div
-                        className="w-full max-w-[26px] rounded-b-md bg-rose-500 transition-all"
-                        style={{ height: `${h}px`, marginTop: `${h}px` }}
-                      />
-                    ) : (
-                      <div className="h-1.5 w-full max-w-[26px] rounded-full bg-slate-600" />
-                    )}
-                  </div>
-                );
-              })}
+                      <text
+                        x={padL - 6}
+                        y={y + 3}
+                        textAnchor="end"
+                        fill="#64748b"
+                        fontSize="10"
+                      >
+                        {val}
+                      </text>
+                    </g>
+                  );
+                })}
+
+                {/* Threshold line at 30 */}
+                <line
+                  x1={padL}
+                  y1={y30}
+                  x2={w - padR}
+                  y2={y30}
+                  stroke="#fb7185"
+                  strokeWidth="1.2"
+                  strokeDasharray="4 4"
+                  opacity="0.7"
+                />
+
+                {/* Filled area */}
+                {areaPath && <path d={areaPath} fill="url(#trustAreaGrad)" />}
+
+                {/* Connecting line */}
+                <path
+                  d={linePath}
+                  fill="none"
+                  stroke="#60a5fa"
+                  strokeWidth="2.4"
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                />
+
+                {/* Data point dots */}
+                {points.map((p) => {
+                  const dotColor =
+                    p.ev.delta < 0 ? "#f43f5e" : p.ev.delta > 0 ? "#10b981" : "#94a3b8";
+                  return (
+                    <circle
+                      key={p.ev.id}
+                      cx={p.x}
+                      cy={p.y}
+                      r="4.2"
+                      fill={dotColor}
+                      stroke="#0f172a"
+                      strokeWidth="1.5"
+                    >
+                      <title>
+                        {`${p.ev.agent_id}: ${p.ev.score_before} → ${p.ev.score_after} (${p.ev.delta >= 0 ? `+${p.ev.delta}` : p.ev.delta})`}
+                      </title>
+                    </circle>
+                  );
+                })}
+              </svg>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {trustEvents.length === 0 ? (
           <p className="py-4 text-center text-xs text-slate-400">
@@ -313,13 +399,13 @@ export default function AgentsPanel({ agents, trustEvents, onRefresh }: AgentsPa
             <strong>Security Tests</strong> to see history here.
           </p>
         ) : (
-          <>
+          <div className="max-h-[280px] overflow-y-auto rounded-xl border border-slate-800/80 bg-slate-950/40 p-2 sm:p-3">
             {/* Mobile cards */}
-            <div className="space-y-2.5 md:hidden">
+            <div className="space-y-2 md:hidden">
               {trustEvents.map((ev) => (
                 <div
                   key={ev.id}
-                  className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 text-xs"
+                  className="rounded-xl border border-slate-800 bg-slate-900/70 p-3 text-xs"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-white">{ev.agent_id}</span>
@@ -347,7 +433,7 @@ export default function AgentsPanel({ agents, trustEvents, onRefresh }: AgentsPa
             {/* Desktop table */}
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-slate-800 text-slate-400">
+                <thead className="sticky top-0 bg-slate-950/95 border-b border-slate-800 text-slate-400">
                   <tr>
                     <th className="py-2 pr-3">Agent</th>
                     <th className="py-2 pr-3">Event</th>
@@ -385,7 +471,7 @@ export default function AgentsPanel({ agents, trustEvents, onRefresh }: AgentsPa
                 </tbody>
               </table>
             </div>
-          </>
+          </div>
         )}
       </div>
     </div>
