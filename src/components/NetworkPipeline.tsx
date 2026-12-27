@@ -35,51 +35,51 @@ interface NetworkPipelineProps {
 }
 
 const LOG_DOT: Record<LiveLogEntry["tone"], string> = {
-  info: "bg-sky-400",
-  success: "bg-emerald-400",
-  warn: "bg-amber-400",
-  error: "bg-rose-400",
+  info: "bg-blue-500",
+  success: "bg-emerald-500",
+  warn: "bg-amber-500",
+  error: "bg-rose-500",
 };
 
 const CHAT_STYLE: Record<ChatMessage["tone"], string> = {
-  scout: "border-sky-500/30 bg-sky-950/35",
-  system: "border-slate-700/80 bg-slate-900/70",
-  analyst: "border-indigo-500/30 bg-indigo-950/35",
-  verifier: "border-emerald-500/30 bg-emerald-950/35",
-  error: "border-rose-500/40 bg-rose-950/35",
+  scout: "border-blue-200 bg-blue-50/80 dark:border-blue-500/30 dark:bg-blue-950/30",
+  system: "border-slate-200 bg-slate-50 dark:border-slate-700/80 dark:bg-slate-800/50",
+  analyst: "border-indigo-200 bg-indigo-50/80 dark:border-indigo-500/30 dark:bg-indigo-950/30",
+  verifier: "border-emerald-200 bg-emerald-50/80 dark:border-emerald-500/30 dark:bg-emerald-950/30",
+  error: "border-rose-200 bg-rose-50/80 dark:border-rose-500/40 dark:bg-rose-950/30",
 };
 
 function StatusBadge({ state, killSwitch }: { state: StepState; killSwitch: boolean }) {
   if (killSwitch) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
+      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
         <ShieldAlert className="h-3 w-3" /> Paused
       </span>
     );
   }
   if (state === "working") {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-sky-300">
-        <Loader2 className="h-3 w-3 animate-spin" /> Working...
+      <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700 dark:bg-blue-500/20 dark:text-blue-300">
+        <Loader2 className="h-3 w-3 animate-spin" /> Working
       </span>
     );
   }
   if (state === "done") {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
         <CheckCircle2 className="h-3 w-3" /> Done
       </span>
     );
   }
   if (state === "error") {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-rose-300">
+      <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700 dark:bg-rose-500/20 dark:text-rose-300">
         <ShieldAlert className="h-3 w-3" /> Blocked
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-slate-800 px-2.5 py-0.5 text-[11px] font-medium text-slate-400">
+    <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-400">
       <Clock className="h-3 w-3" /> Waiting
     </span>
   );
@@ -89,6 +89,8 @@ function StepCard({
   stepNumber,
   agent,
   friendlyRole,
+  doesText,
+  useCaseText,
   state,
   killSwitch,
   showReward,
@@ -97,6 +99,8 @@ function StepCard({
   stepNumber: string;
   agent: AgentProfile | undefined;
   friendlyRole: string;
+  doesText: string;
+  useCaseText: string;
   state: StepState;
   killSwitch: boolean;
   showReward: boolean;
@@ -104,21 +108,21 @@ function StepCard({
 }) {
   const trust = agent ? Math.max(0, Math.min(100, agent.trust_score)) : 0;
   const borderClass = killSwitch
-    ? "border-amber-500/40"
+    ? "border-amber-300 dark:border-amber-500/40"
     : state === "working"
-    ? "border-sky-400 shadow-lg shadow-sky-500/15"
+    ? "border-blue-500 shadow-md shadow-blue-500/10"
     : state === "done"
-    ? "border-emerald-500/60"
+    ? "border-emerald-400 dark:border-emerald-500/60"
     : state === "error"
-    ? "border-rose-500/60"
-    : "border-slate-800";
+    ? "border-rose-400 dark:border-rose-500/60"
+    : "border-slate-200 dark:border-slate-800";
 
   return (
     <div
-      className={`relative flex flex-1 flex-col justify-between rounded-2xl border bg-slate-900/70 p-4 transition-all duration-300 ${borderClass}`}
+      className={`relative flex flex-1 flex-col justify-between rounded-2xl border bg-white p-4 shadow-sm transition-all duration-300 dark:bg-slate-900/80 ${borderClass}`}
     >
       {showReward && (
-        <span className="badge-pop absolute -top-3 right-3 rounded-full border border-emerald-400/60 bg-emerald-950 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">
+        <span className="badge-pop absolute -top-3 right-3 rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 shadow-sm dark:border-emerald-400/50 dark:bg-emerald-950 dark:text-emerald-300">
           +4 trust
         </span>
       )}
@@ -131,16 +135,29 @@ function StepCard({
           <StatusBadge state={state} killSwitch={killSwitch} />
         </div>
 
-        <div className="text-base font-bold text-white">{agent?.name ?? "Unavailable"}</div>
-        <div className="text-xs text-slate-400">{friendlyRole}</div>
+        <div className="text-base font-bold text-slate-900 dark:text-white">
+          {agent?.name ?? "Unavailable"}
+        </div>
+        <div className="text-xs font-medium text-blue-600 dark:text-blue-400">{friendlyRole}</div>
+
+        <div className="mt-2.5 space-y-1 text-[11px] leading-snug text-slate-600 dark:text-slate-400">
+          <p>
+            <strong className="text-slate-800 dark:text-slate-200">Does:</strong> {doesText}
+          </p>
+          <p>
+            <strong className="text-slate-800 dark:text-slate-200">Use case:</strong> {useCaseText}
+          </p>
+        </div>
       </div>
 
       <div className="mt-4">
         <div className="mb-1 flex items-center justify-between text-[11px]">
-          <span className="text-slate-400">Trust</span>
-          <span className="font-mono font-semibold text-slate-200">{trust.toFixed(0)} / 100</span>
+          <span className="text-slate-500 dark:text-slate-400">Trust</span>
+          <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
+            {trust.toFixed(0)} / 100
+          </span>
         </div>
-        <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">
+        <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
           <div
             className="h-full rounded-full transition-all duration-500"
             style={{ width: `${trust}%`, backgroundColor: accent }}
@@ -178,84 +195,89 @@ export default function NetworkPipeline({
     <div className="grid gap-4 lg:grid-cols-12">
       {/* LEFT (65%): 3-Card Pipeline + Agent Conversation */}
       <div className="space-y-4 lg:col-span-8">
-        {/* Option A: Simple Left-to-Right 3-Card Pipeline */}
-        <div className="rounded-2xl border border-slate-800/80 bg-slate-950/75 p-4 sm:p-5">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-sm font-semibold text-slate-100 sm:text-base">
-                How the Team Works Together
-              </h2>
-              <p className="text-xs text-slate-400">
-                Each job passes through 3 steps left to right. No human picks the writer.
-              </p>
-            </div>
+        <div
+          data-tour="pipeline"
+          className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-800 dark:bg-slate-900/60"
+        >
+          <div className="mb-3">
+            <h2 className="text-sm font-semibold text-slate-900 sm:text-base dark:text-white">
+              How the Team Works Together
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Each job moves left to right. Step 2 automatically picks the highest-trust available writer.
+            </p>
           </div>
 
-          <div className="flex flex-col items-stretch gap-3 md:flex-row md:items-center">
+          <div className="flex flex-col items-stretch gap-3 md:flex-row md:items-stretch">
             <StepCard
               stepNumber="1"
               agent={scout}
-              friendlyRole="Gathers verified facts"
+              friendlyRole="Fact Gatherer"
+              doesText="Pulls trusted source facts and records their fingerprints."
+              useCaseText="Research lookup & citation prep."
               state={stepStates[0]}
               killSwitch={killSwitch}
               showReward={rewardFlash}
-              accent="#38bdf8"
+              accent="#2563eb"
             />
-            <div className="flex justify-center text-slate-500">
+            <div className="flex items-center justify-center text-slate-400">
               <ArrowRight className="h-5 w-5 rotate-90 md:rotate-0" />
             </div>
             <StepCard
               stepNumber="2"
               agent={analyst}
-              friendlyRole="Writes summary (auto-picked)"
+              friendlyRole="Summary Writer"
+              doesText="Turns raw facts into a clear 3-point cited summary."
+              useCaseText="Briefs, study notes & digests."
               state={stepStates[1]}
               killSwitch={killSwitch}
               showReward={rewardFlash}
-              accent="#818cf8"
+              accent="#4f46e5"
             />
-            <div className="flex justify-center text-slate-500">
+            <div className="flex items-center justify-center text-slate-400">
               <ArrowRight className="h-5 w-5 rotate-90 md:rotate-0" />
             </div>
             <StepCard
               stepNumber="3"
               agent={verifier}
-              friendlyRole="Checks sources & approves"
+              friendlyRole="Fact Checker"
+              doesText="Checks every claim against original sources before approving."
+              useCaseText="Catching errors & fake numbers."
               state={stepStates[2]}
               killSwitch={killSwitch}
               showReward={rewardFlash}
-              accent="#10b981"
+              accent="#059669"
             />
           </div>
 
-          {/* Secondary agents summary strip */}
-          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl border border-slate-800/70 bg-slate-900/50 px-3 py-2 text-[11px] text-slate-400">
+          {/* Secondary agents strip */}
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-[11px] text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
             <span>
-              Backup writer:{" "}
-              <strong className="text-slate-200">{backup?.name ?? "Analyst-Vega"}</strong>{" "}
-              ({backup ? backup.trust_score.toFixed(0) : "—"}/100, {backup?.status === "killed" ? "paused" : "ready"})
+              <strong className="text-slate-800 dark:text-slate-200">Backup writer:</strong>{" "}
+              {backup?.name ?? "Analyst-Vega"} ({backup ? backup.trust_score.toFixed(0) : "—"}/100) — steps in if Nova is paused
             </span>
-            <span className="hidden text-slate-700 sm:inline">|</span>
+            <span className="hidden text-slate-300 sm:inline dark:text-slate-700">|</span>
             <span>
-              Test attacker:{" "}
-              <strong className="text-orange-300">{rogue?.name ?? "Rogue-Draft"}</strong>{" "}
-              ({rogue ? rogue.trust_score.toFixed(0) : "—"}/100, {rogue?.status ?? "active"})
+              <strong className="text-orange-700 dark:text-orange-300">Test attacker:</strong>{" "}
+              {rogue?.name ?? "Rogue-Draft"} ({rogue ? rogue.trust_score.toFixed(0) : "—"}/100) — used in Security Tests
             </span>
           </div>
         </div>
 
-        {/* Option B: Live Agent Conversation Bubbles */}
-        <div className="rounded-2xl border border-slate-800/80 bg-slate-950/75 p-4 sm:p-5">
+        {/* Option B: Live Agent Conversation */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-800 dark:bg-slate-900/60">
           <div className="mb-3">
-            <h3 className="text-sm font-semibold text-slate-100">Agent Conversation</h3>
-            <p className="text-xs text-slate-400">
-              Plain-English updates from each agent as they finish their step.
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+              Agent Conversation
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Plain-English updates from each agent as it completes its step.
             </p>
           </div>
 
           {chatMessages.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-800 bg-slate-900/40 px-4 py-6 text-center text-xs text-slate-400">
-              Click <strong className="text-emerald-300">Run Team Task</strong> or{" "}
-              <strong className="text-sky-300">Run Auto Cycle</strong> above to watch the agents talk here.
+            <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-400">
+              Click <strong className="text-blue-600 dark:text-blue-400">Run Task</strong> above to watch the agents talk here step by step.
             </div>
           ) : (
             <div className="space-y-2.5">
@@ -265,10 +287,10 @@ export default function NetworkPipeline({
                   className={`rounded-xl border px-3.5 py-2.5 text-xs transition-all duration-300 ${CHAT_STYLE[m.tone]}`}
                 >
                   <div className="mb-0.5 flex items-center gap-2">
-                    <span className="font-semibold text-white">{m.sender}</span>
-                    <span className="text-[10px] text-slate-400">{m.role}</span>
+                    <span className="font-semibold text-slate-900 dark:text-white">{m.sender}</span>
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400">{m.role}</span>
                   </div>
-                  <p className="leading-relaxed text-slate-200">{m.text}</p>
+                  <p className="leading-relaxed text-slate-700 dark:text-slate-200">{m.text}</p>
                 </div>
               ))}
             </div>
@@ -277,42 +299,49 @@ export default function NetworkPipeline({
       </div>
 
       {/* RIGHT (35%): Live Logs Panel */}
-      <aside className="flex flex-col rounded-2xl border border-slate-800/80 bg-slate-950/85 p-4 lg:col-span-4">
-        <div className="mb-3 flex items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+      <aside
+        data-tour="live-logs"
+        className="flex flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:col-span-4 dark:border-slate-800 dark:bg-slate-900/60"
+      >
+        <div className="mb-3 flex items-center justify-between gap-2 border-b border-slate-200 pb-2.5 dark:border-slate-800">
           <div className="flex items-center gap-2">
-            <Terminal className="h-4 w-4 text-emerald-400" />
-            <h3 className="text-sm font-semibold text-slate-100">Live Logs</h3>
+            <Terminal className="h-4 w-4 text-blue-600 dark:text-emerald-400" />
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Live Logs</h3>
           </div>
           {liveLogs.length > 0 && (
             <button
               onClick={onClearLogs}
-              className="rounded-lg px-2 py-1 text-[11px] font-medium text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+              className="rounded-lg px-2 py-1 text-[11px] font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             >
               Clear
             </button>
           )}
         </div>
 
-        <div className="max-h-[420px] flex-1 space-y-2 overflow-y-auto pr-1 text-xs lg:max-h-[480px]">
+        <div className="max-h-[420px] flex-1 space-y-2 overflow-y-auto pr-1 text-xs lg:max-h-[520px]">
           {liveLogs.length === 0 ? (
-            <div className="py-8 text-center text-xs text-slate-500">
-              Events will appear here in real time as you run tasks or controls.
+            <div className="py-10 text-center text-xs text-slate-400 dark:text-slate-500">
+              Events appear here in real time as you run a task or pause the network.
             </div>
           ) : (
             liveLogs.map((entry) => (
               <div
                 key={entry.id}
-                className="flex items-start gap-2.5 rounded-xl border border-slate-800/70 bg-slate-900/60 px-3 py-2"
+                className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-950/60"
               >
                 <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${LOG_DOT[entry.tone]}`} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="truncate font-semibold text-slate-100">{entry.actor}</span>
-                    <span className="shrink-0 font-mono text-[10px] text-slate-500">
+                    <span className="truncate font-semibold text-slate-900 dark:text-slate-100">
+                      {entry.actor}
+                    </span>
+                    <span className="shrink-0 font-mono text-[10px] text-slate-400">
                       {entry.time}
                     </span>
                   </div>
-                  <p className="mt-0.5 leading-snug text-slate-400">{entry.text}</p>
+                  <p className="mt-0.5 leading-snug text-slate-600 dark:text-slate-400">
+                    {entry.text}
+                  </p>
                 </div>
               </div>
             ))

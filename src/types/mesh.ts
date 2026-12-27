@@ -73,6 +73,19 @@ export interface AuditIntegrity {
   broken_at_id?: number;
 }
 
+export interface GlobalCronInfo {
+  schedule: string;
+  total_runs: number;
+  last_run_at: string;
+  latest_task: {
+    id: string;
+    topic_title: string;
+    status: string;
+    analyst_id: string | null;
+    created_at: string;
+  } | null;
+}
+
 export interface OverviewResponse {
   db_engine: string;
   gemini_configured: boolean;
@@ -80,6 +93,7 @@ export interface OverviewResponse {
   kill_switch: boolean;
   heartbeat_count: number;
   last_heartbeat: string;
+  global_cron: GlobalCronInfo;
   topics: Topic[];
   agents: AgentProfile[];
   tasks: TaskRecord[];

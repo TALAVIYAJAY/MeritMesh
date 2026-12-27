@@ -122,6 +122,21 @@ def overview():
         (ws,),
     )
 
+    # Read-only global 24/7 scheduled cron summary (never wiped by user Reset!)
+    cron_ws = "global-cron"
+    cron_last_task = fetch_one(
+        "SELECT id, topic_title, status, analyst_id, created_at FROM tasks WHERE workspace_id = ? ORDER BY created_at DESC LIMIT 1",
+        (cron_ws,),
+    )
+    cron_count_row = fetch_one(
+        "SELECT value FROM system_state WHERE workspace_id = ? AND key = 'heartbeat_count'",
+        (cron_ws,),
+    )
+    cron_last_row = fetch_one(
+        "SELECT value FROM system_state WHERE workspace_id = ? AND key = 'last_heartbeat'",
+        (cron_ws,),
+    )
+
     return {
         "db_engine": "postgres" if USE_POSTGRES else "sqlite",
         "gemini_configured": bool(os.getenv("GEMINI_API_KEY", "").strip()),
@@ -129,6 +144,12 @@ def overview():
         "kill_switch": is_kill_switch_active(),
         "heartbeat_count": int(get_state("heartbeat_count", "0") or 0),
         "last_heartbeat": get_state("last_heartbeat", ""),
+        "global_cron": {
+            "schedule": "Every 6 hours",
+            "total_runs": int(cron_count_row["value"]) if cron_count_row and cron_count_row["value"] else 0,
+            "last_run_at": cron_last_row["value"] if cron_last_row else "",
+            "latest_task": cron_last_task,
+        },
         "topics": TOPICS,
         "agents": [_format_agent(r) for r in agent_rows],
         "tasks": [
@@ -204,8 +225,16 @@ def toggle_kill_switch(req: GlobalKillRequest):
 
 
 @app.post("/api/py/cron/tick")
-def cron_heartbeat():
-    """Autonomous scheduled heartbeat: rotates topics & runs 1 verified collaboration."""
+def cron_heartbeat(scope: Optional[str] = None):
+    """Autonomous scheduled heartbeat.
+
+    Pass `?scope=global` (used by the 6-hour GitHub Actions cron) to record
+    runs into the shared read-only `global-cron` workspace.
+    """
+    if scope == "global":
+        set_workspace("global-cron")
+        ensure_db()
+
     if is_kill_switch_active():
         append_audit("cron-heartbeat", "heartbeat_blocked_by_kill_switch", {})
         return {"status": "stopped", "message": "Kill switch is active; heartbeat skipped."}
@@ -221,7 +250,7 @@ def cron_heartbeat():
         "heartbeat_completed",
         {"tick": count + 1, "topic_id": topic["id"], "task_status": result.get("status")},
     )
-    return {"tick": count + 1, "topic": topic, "result": result}
+    return {"tick": count + 1, "topic": topic, "result": result, "scope": get_workspace()}
 
 
 @app.get("/api/py/audit/verify")

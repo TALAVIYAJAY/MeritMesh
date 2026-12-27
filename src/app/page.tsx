@@ -5,10 +5,13 @@ import {
   Activity,
   CheckCircle2,
   Clock,
+  Compass,
+  Moon,
   Play,
   RotateCcw,
   Shield,
   ShieldOff,
+  Sun,
   Users,
   XCircle,
   Zap,
@@ -23,12 +26,12 @@ import NetworkPipeline, {
   type LiveLogEntry,
   type StepState,
 } from "@/components/NetworkPipeline";
+import { ProductTour, type TourStep } from "@/components/ProductTour";
 import {
   fetchOverview,
   resetDemo,
   runTask,
   setGlobalKillSwitch,
-  triggerHeartbeat,
 } from "@/lib/api";
 import type { OverviewResponse } from "@/types/mesh";
 
@@ -45,14 +48,49 @@ function nowTime(): string {
   });
 }
 
+const TOUR_STEPS: TourStep[] = [
+  {
+    target: "action-bar",
+    title: "1. Pick a topic & Run Task",
+    description:
+      "Choose any topic and click Run Task to watch 3 AI agents collaborate step by step in your own private sandbox (no login required).",
+  },
+  {
+    target: "pipeline",
+    title: "2. Three clear agent steps",
+    description:
+      "Scout gathers facts, the highest-trust available writer creates a summary, and Verifier double-checks every claim before awarding +4 trust.",
+  },
+  {
+    target: "live-logs",
+    title: "3. Real-time Live Logs",
+    description:
+      "Follow every decision as it happens in plain English — including which writer was auto-picked and why.",
+  },
+  {
+    target: "global-cron",
+    title: "4. 24/7 Scheduled Runs (Read-only)",
+    description:
+      "A shared automated schedule runs every 6 hours to save API quota. Clicking Reset never erases this global history.",
+  },
+  {
+    target: "tabs",
+    title: "5. Explore the rest of MeritMesh",
+    description:
+      "Try Security Tests to launch all 3 attacks, Agents to pause Nova and see auto-fallback, and Activity Log to verify nothing was altered.",
+  },
+];
+
 export default function HomePage() {
   const [data, setData] = useState<OverviewResponse | null>(null);
   const [tab, setTab] = useState<TabKey>("mesh");
   const [selectedTopic, setSelectedTopic] = useState("edtech-ai-tutors");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tourOpen, setTourOpen] = useState(false);
+  const [isDark, setIsDark] = useState(false);
 
-  // Live Network page state (Option A + B + Live Logs)
+  // Live Network page state
   const [stepStates, setStepStates] = useState<[StepState, StepState, StepState]>([
     "idle",
     "idle",
@@ -62,6 +100,21 @@ export default function HomePage() {
   const [rewardFlash, setRewardFlash] = useState(false);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [liveLogs, setLiveLogs] = useState<LiveLogEntry[]>([]);
+
+  // Initialize theme (calm Light default)
+  useEffect(() => {
+    const saved = window.localStorage.getItem("meritmesh_theme");
+    const dark = saved === "dark";
+    setIsDark(dark);
+    document.documentElement.classList.toggle("dark", dark);
+  }, []);
+
+  function toggleTheme() {
+    const next = !isDark;
+    setIsDark(next);
+    document.documentElement.classList.toggle("dark", next);
+    window.localStorage.setItem("meritmesh_theme", next ? "dark" : "light");
+  }
 
   const pushLog = useCallback(
     (actor: string, text: string, tone: LiveLogEntry["tone"] = "info") => {
@@ -100,141 +153,104 @@ export default function HomePage() {
     load();
   }, [load]);
 
-  async function executeWithLiveStory(
-    topicLabel: string,
-    isAutoCycle: boolean,
-    runner: () => Promise<Record<string, unknown>>
-  ) {
-    setRewardFlash(false);
-    setChatMessages([]);
-    setStepStates(["working", "idle", "idle"]);
-
-    if (isAutoCycle) {
-      pushLog("Auto Cycle", `Scheduled job started for “${topicLabel}”.`, "info");
-    } else {
-      pushLog("You", `Started team task on “${topicLabel}”.`, "info");
-    }
-
-    pushChat(
-      "Scout-Alpha",
-      "Fact Gatherer",
-      `Looking up verified source documents for “${topicLabel}”...`,
-      "scout"
-    );
-    pushLog("Scout-Alpha", "Gathering 3 verified source documents.", "info");
-
-    const apiPromise = runner();
-    await wait(700);
-
-    const res = await apiPromise;
-    if (res.status === "stopped") {
-      setStepStates(["idle", "idle", "idle"]);
-      const msg = String(res.message ?? "Emergency Stop is active. Resume the network first.");
-      pushChat("Network", "System", msg, "error");
-      pushLog("Emergency Stop", "Job paused because the network is stopped.", "warn");
-      await load();
-      return;
-    }
-
-    const discovery = res.discovery as
-      | { analyst?: { id?: string; name?: string; trust?: number } }
-      | undefined;
-    const analystId = discovery?.analyst?.id ?? "analyst-nova";
-    const analystName = discovery?.analyst?.name ?? "Analyst-Nova";
-    const analystTrust = discovery?.analyst?.trust;
-    setPickedAnalystId(analystId);
-
-    // Step 1 done -> Step 2 working
-    setStepStates(["done", "working", "idle"]);
-    pushLog("Scout-Alpha", "Found 3 verified facts and locked their fingerprints.", "success");
-    pushLog(
-      "Network",
-      analystTrust
-        ? `Auto-picked ${analystName} (highest trust: ${analystTrust.toFixed(0)}/100).`
-        : `Auto-picked ${analystName}.`,
-      "info"
-    );
-    pushChat(
-      "Network",
-      "Auto-Discovery",
-      analystTrust
-        ? `Picked ${analystName} automatically because they have the highest trust score (${analystTrust.toFixed(0)}/100) among available writers.`
-        : `Picked ${analystName} automatically from available writers.`,
-      "system"
-    );
-    await wait(800);
-
-    // Step 2 done -> Step 3 working
-    setStepStates(["done", "done", "working"]);
-    pushChat(
-      analystName,
-      "Summary Writer",
-      "Finished writing a 3-point summary citing the exact sources. Sending to Verifier-Prime to double-check.",
-      "analyst"
-    );
-    pushLog(analystName, "Drafted summary and sent it for fact-checking.", "info");
-    await wait(850);
-
-    // Step 3 done!
-    await load();
-    const verified = res.status === "verified";
-    if (verified) {
-      setStepStates(["done", "done", "done"]);
-      setRewardFlash(true);
-      pushChat(
-        "Verifier-Prime",
-        "Fact Checker",
-        "Checked every claim against the original sources — all 3 match! Approved. Everyone earned +4 trust.",
-        "verifier"
-      );
-      pushLog("Verifier-Prime", "Approved (3/3 facts matched). All 3 agents got +4 trust.", "success");
-      await wait(1900);
-      setRewardFlash(false);
-    } else {
-      setStepStates(["done", "done", "error"]);
-      pushChat(
-        "Verifier-Prime",
-        "Fact Checker",
-        "Found errors in the draft and rejected it. Trust score adjusted.",
-        "error"
-      );
-      pushLog("Verifier-Prime", "Rejected draft due to mismatched facts.", "error");
-    }
-  }
-
   async function handleRunTask() {
     if (!data) return;
     setBusy("task");
     setError(null);
     const topicObj = data.topics.find((t) => t.id === selectedTopic);
+    const topicLabel = topicObj?.title ?? "Selected Topic";
+
     try {
-      await executeWithLiveStory(topicObj?.title ?? "Selected Topic", false, () =>
-        runTask(selectedTopic)
+      setRewardFlash(false);
+      setChatMessages([]);
+      setStepStates(["working", "idle", "idle"]);
+
+      pushLog("You", `Started task on “${topicLabel}”.`, "info");
+      pushChat(
+        "Scout-Alpha",
+        "Fact Gatherer",
+        `Looking up verified source documents for “${topicLabel}”...`,
+        "scout"
       );
+      pushLog("Scout-Alpha", "Gathering 3 verified source documents.", "info");
+
+      const apiPromise = runTask(selectedTopic);
+      await wait(700);
+
+      const res = await apiPromise;
+      if (res.status === "stopped") {
+        setStepStates(["idle", "idle", "idle"]);
+        const msg = String(res.message ?? "Emergency Stop is active. Resume the network first.");
+        pushChat("Network", "System", msg, "error");
+        pushLog("Emergency Stop", "Task paused because the network is stopped.", "warn");
+        await load();
+        return;
+      }
+
+      const discovery = res.discovery as
+        | { analyst?: { id?: string; name?: string; trust?: number } }
+        | undefined;
+      const analystId = discovery?.analyst?.id ?? "analyst-nova";
+      const analystName = discovery?.analyst?.name ?? "Analyst-Nova";
+      const analystTrust = discovery?.analyst?.trust;
+      setPickedAnalystId(analystId);
+
+      setStepStates(["done", "working", "idle"]);
+      pushLog("Scout-Alpha", "Found 3 verified facts and locked their fingerprints.", "success");
+      pushLog(
+        "Network",
+        analystTrust
+          ? `Auto-picked ${analystName} (highest trust: ${analystTrust.toFixed(0)}/100).`
+          : `Auto-picked ${analystName}.`,
+        "info"
+      );
+      pushChat(
+        "Network",
+        "Auto-Discovery",
+        analystTrust
+          ? `Picked ${analystName} automatically because they have the highest trust score (${analystTrust.toFixed(0)}/100) among available writers.`
+          : `Picked ${analystName} automatically from available writers.`,
+        "system"
+      );
+      await wait(800);
+
+      setStepStates(["done", "done", "working"]);
+      pushChat(
+        analystName,
+        "Summary Writer",
+        "Finished writing a 3-point summary citing the exact sources. Sending to Verifier-Prime to double-check.",
+        "analyst"
+      );
+      pushLog(analystName, "Drafted summary and sent it for fact-checking.", "info");
+      await wait(850);
+
+      await load();
+      if (res.status === "verified") {
+        setStepStates(["done", "done", "done"]);
+        setRewardFlash(true);
+        pushChat(
+          "Verifier-Prime",
+          "Fact Checker",
+          "Checked every claim against the original sources — all 3 match! Approved. Everyone earned +4 trust.",
+          "verifier"
+        );
+        pushLog("Verifier-Prime", "Approved (3/3 facts matched). All 3 agents got +4 trust.", "success");
+        await wait(1900);
+        setRewardFlash(false);
+      } else {
+        setStepStates(["done", "done", "error"]);
+        pushChat(
+          "Verifier-Prime",
+          "Fact Checker",
+          "Found errors in the draft and rejected it. Trust score adjusted.",
+          "error"
+        );
+        pushLog("Verifier-Prime", "Rejected draft due to mismatched facts.", "error");
+      }
     } catch {
       setStepStates(["idle", "idle", "idle"]);
       pushLog("System", "Could not complete task. Please try again.", "error");
       setError("Could not run task. Please try again.");
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function handleHeartbeat() {
-    if (!data) return;
-    setBusy("heartbeat");
-    setError(null);
-    try {
-      const nextTopic = data.topics[data.heartbeat_count % data.topics.length];
-      await executeWithLiveStory(nextTopic?.title ?? "Next Topic", true, async () => {
-        const res = await triggerHeartbeat();
-        if (res.status === "stopped") return res;
-        return (res.result ?? {}) as Record<string, unknown>;
-      });
-    } catch {
-      setStepStates(["idle", "idle", "idle"]);
-      pushLog("System", "Could not run auto cycle.", "error");
-      setError("Could not run auto cycle.");
     } finally {
       setBusy(null);
     }
@@ -266,7 +282,7 @@ export default function HomePage() {
       setChatMessages([]);
       setLiveLogs([]);
       setRewardFlash(false);
-      pushLog("System", "Demo reset to clean starter state.", "info");
+      pushLog("System", "Your sandbox was reset. Shared 24/7 cron log is untouched.", "info");
       await load();
     } finally {
       setBusy(null);
@@ -274,18 +290,32 @@ export default function HomePage() {
   }
 
   const latestTask = data?.tasks[0] ?? null;
+  const cron = data?.global_cron;
 
   return (
     <div className="mx-auto min-h-screen max-w-6xl px-4 py-5 sm:px-6 sm:py-6">
+      <ProductTour
+        open={tourOpen}
+        steps={TOUR_STEPS}
+        onStepChange={() => {
+          if (tab !== "mesh") setTab("mesh");
+        }}
+        onClose={() => setTourOpen(false)}
+      />
+
       {/* Header */}
-      <header className="mb-5 flex flex-col gap-3 border-b border-slate-800/80 pb-4 sm:flex-row sm:items-center sm:justify-between">
+      <header className="mb-5 flex flex-col gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm">
             <Shield className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-lg font-bold tracking-tight text-white sm:text-xl">MeritMesh</h1>
-            <p className="text-xs text-slate-400">Trusted Social Network for AI Agents</p>
+            <h1 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl dark:text-white">
+              MeritMesh
+            </h1>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Trusted Social Network for AI Agents
+            </p>
           </div>
         </div>
 
@@ -294,26 +324,43 @@ export default function HomePage() {
             <span
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
                 data.kill_switch
-                  ? "bg-amber-500/15 text-amber-300"
-                  : "bg-emerald-500/15 text-emerald-300"
+                  ? "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300"
+                  : "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
               }`}
             >
               <span
                 className={`h-2 w-2 rounded-full ${
-                  data.kill_switch ? "bg-amber-400" : "bg-emerald-400"
+                  data.kill_switch ? "bg-amber-500" : "bg-emerald-500"
                 }`}
               />
               {data.kill_switch ? "Paused" : "Running"}
             </span>
           )}
           <button
+            onClick={() => {
+              setTab("mesh");
+              setTourOpen(true);
+            }}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-300 dark:hover:bg-blue-500/20"
+          >
+            <Compass className="h-3.5 w-3.5" /> Tour
+          </button>
+          <button
+            onClick={toggleTheme}
+            title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            {isDark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+            {isDark ? "Light" : "Dark"}
+          </button>
+          <button
             onClick={handleKillSwitch}
             disabled={!data || busy !== null}
-            title="Instantly pauses or resumes all agents"
-            className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+            title="Instantly pauses or resumes all agents in your sandbox"
+            className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-white transition ${
               data?.kill_switch
-                ? "bg-emerald-600 text-white hover:bg-emerald-500"
-                : "bg-amber-600 text-white hover:bg-amber-500"
+                ? "bg-emerald-600 hover:bg-emerald-500"
+                : "bg-amber-600 hover:bg-amber-500"
             }`}
           >
             <ShieldOff className="h-3.5 w-3.5" />
@@ -322,7 +369,8 @@ export default function HomePage() {
           <button
             onClick={handleReset}
             disabled={busy !== null}
-            className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800"
+            title="Resets only your sandbox (shared cron log stays safe)"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             <RotateCcw className="h-3.5 w-3.5" /> Reset
           </button>
@@ -330,13 +378,13 @@ export default function HomePage() {
       </header>
 
       {error && (
-        <div className="mb-4 rounded-xl border border-red-500/40 bg-red-950/40 px-4 py-2.5 text-xs text-red-200">
+        <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-700 dark:border-red-500/40 dark:bg-red-950/40 dark:text-red-200">
           {error}
         </div>
       )}
 
       {/* Navigation Tabs */}
-      <nav className="mb-5 flex gap-2 overflow-x-auto pb-1">
+      <nav data-tour="tabs" className="mb-5 flex gap-2 overflow-x-auto pb-1">
         {[
           { key: "mesh" as const, label: "Network", icon: Activity },
           { key: "attacks" as const, label: "Security Tests", icon: Zap },
@@ -348,8 +396,8 @@ export default function HomePage() {
             onClick={() => setTab(key)}
             className={`inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
               tab === key
-                ? "bg-emerald-500 text-slate-950 shadow-lg shadow-emerald-500/15"
-                : "border border-slate-800 bg-slate-950/70 text-slate-300 hover:bg-slate-900"
+                ? "bg-blue-600 text-white shadow-sm"
+                : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-300 dark:hover:bg-slate-800"
             }`}
           >
             <Icon className="h-3.5 w-3.5" />
@@ -359,21 +407,24 @@ export default function HomePage() {
       </nav>
 
       {!data ? (
-        <div className="rounded-2xl border border-slate-800 bg-slate-950/70 p-10 text-center text-sm text-slate-400">
+        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400">
           Loading network...
         </div>
       ) : (
         <>
           {tab === "mesh" && (
             <div className="space-y-5">
-              {/* Simple single-row Action Bar */}
-              <div className="flex flex-col gap-2.5 rounded-2xl border border-slate-800/80 bg-slate-950/75 p-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+              {/* Single clear Primary Action Bar */}
+              <div
+                data-tour="action-bar"
+                className="flex flex-col gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-900/60"
+              >
                 <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
                   <select
                     value={selectedTopic}
                     onChange={(e) => setSelectedTopic(e.target.value)}
                     disabled={busy !== null}
-                    className="min-h-[40px] w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-slate-100 sm:w-auto"
+                    className="min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 sm:w-auto dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                   >
                     {data.topics.map((t) => (
                       <option key={t.id} value={t.id}>
@@ -384,26 +435,19 @@ export default function HomePage() {
                   <button
                     onClick={handleRunTask}
                     disabled={busy !== null}
-                    className="inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 py-2 text-xs font-semibold text-slate-950 shadow-lg shadow-emerald-500/15 transition hover:bg-emerald-400 disabled:opacity-50 sm:w-auto"
+                    className="inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-500 disabled:opacity-50 sm:w-auto"
                   >
                     <Play className="h-3.5 w-3.5" />
-                    {busy === "task" ? "Running..." : "Run Team Task"}
-                  </button>
-                  <button
-                    onClick={handleHeartbeat}
-                    disabled={busy !== null}
-                    className="inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-xl border border-sky-500/40 bg-sky-500/10 px-4 py-2 text-xs font-semibold text-sky-300 transition hover:bg-sky-500/20 disabled:opacity-50 sm:w-auto"
-                  >
-                    <Clock className="h-3.5 w-3.5" />
-                    {busy === "heartbeat" ? "Running..." : "Run Auto Cycle"}
+                    {busy === "task" ? "Agents Working..." : "Run Task"}
                   </button>
                 </div>
-                <span className="text-[11px] text-slate-400">
-                  Jobs done: <strong className="text-slate-100">{data.tasks.length}</strong>
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  Private sandbox · Jobs completed:{" "}
+                  <strong className="text-slate-900 dark:text-white">{data.tasks.length}</strong>
                 </span>
               </div>
 
-              {/* Option A + B + Right-side Live Logs */}
+              {/* 3-Card Pipeline + Conversation + Live Logs */}
               <NetworkPipeline
                 agents={data.agents}
                 pickedAnalystId={pickedAnalystId}
@@ -417,21 +461,21 @@ export default function HomePage() {
 
               {/* Latest Verified Output */}
               {latestTask && latestTask.brief && (
-                <div className="rounded-2xl border border-slate-800/80 bg-slate-950/75 p-4 sm:p-5">
+                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-800 dark:bg-slate-900/60">
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h3 className="text-sm font-semibold text-slate-100">
-                        Latest Written Result: {latestTask.topic_title}
+                      <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                        Latest Result: {latestTask.topic_title}
                       </h3>
-                      <p className="text-xs text-slate-400">
-                        Checked by <strong>{latestTask.verifier_id}</strong>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Verified by <strong>{latestTask.verifier_id}</strong>
                       </p>
                     </div>
                     <span
                       className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold ${
                         latestTask.status === "verified"
-                          ? "bg-emerald-500/15 text-emerald-300"
-                          : "bg-red-500/15 text-red-300"
+                          ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
+                          : "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300"
                       }`}
                     >
                       {latestTask.status === "verified" ? (
@@ -442,7 +486,7 @@ export default function HomePage() {
                       {latestTask.status === "verified" ? "Verified" : "Rejected"}
                     </span>
                   </div>
-                  <p className="mb-3 text-xs font-medium leading-relaxed text-slate-200">
+                  <p className="mb-3 text-xs font-medium leading-relaxed text-slate-700 dark:text-slate-200">
                     {latestTask.brief.summary}
                   </p>
                   <ul className="space-y-2 text-xs">
@@ -452,14 +496,16 @@ export default function HomePage() {
                       return (
                         <li
                           key={i}
-                          className="flex flex-col gap-1.5 rounded-xl border border-slate-800/80 bg-slate-900/60 p-3 sm:flex-row sm:items-start sm:justify-between"
+                          className="flex flex-col gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:flex-row sm:items-start sm:justify-between dark:border-slate-800 dark:bg-slate-950/60"
                         >
-                          <span className="leading-relaxed text-slate-300">{c.text}</span>
+                          <span className="leading-relaxed text-slate-700 dark:text-slate-300">
+                            {c.text}
+                          </span>
                           <span
                             className={`inline-flex w-fit shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
                               ok
-                                ? "bg-emerald-500/15 text-emerald-300"
-                                : "bg-red-500/15 text-red-300"
+                                ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
+                                : "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300"
                             }`}
                           >
                             {ok ? "✓ Verified Fact" : "✗ Fake Fact"}
@@ -471,12 +517,45 @@ export default function HomePage() {
                 </div>
               )}
 
-              {/* Simple Charts underneath */}
+              {/* Charts */}
               <NetworkCharts
                 agents={data.agents}
                 tasks={data.tasks}
                 trustEvents={data.trust_events}
               />
+
+              {/* Read-only 24/7 Global Scheduled Runs (never reset by user Reset!) */}
+              {cron && (
+                <div
+                  data-tour="global-cron"
+                  className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-900/50"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400">
+                      <Clock className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-xs font-semibold text-slate-900 dark:text-white">
+                          24/7 Autonomous Schedule
+                        </h3>
+                        <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                          Read-only · {cron.schedule}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                        {cron.latest_task
+                          ? `Last run: “${cron.latest_task.topic_title}” (${cron.latest_task.status}) · Total scheduled runs: ${cron.total_runs}`
+                          : "Scheduled automatically every 6 hours to keep API usage minimal. Protected from user Reset."}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                    <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                    Shared Log
+                  </span>
+                </div>
+              )}
             </div>
           )}
 

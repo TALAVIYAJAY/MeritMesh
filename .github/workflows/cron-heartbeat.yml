@@ -1,0 +1,16 @@
+name: MeritMesh 6-Hour Autonomous Cron
+
+on:
+  schedule:
+    # Runs every 6 hours UTC (~4 Gemini calls/day — low quota burn)
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+jobs:
+  heartbeat:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger MeritMesh global read-only autonomous cycle
+        run: |
+          curl -sf -X POST "https://merit-mesh.vercel.app/api/py/cron/tick?scope=global" | tee /tmp/cron_result.json
+          echo ""
