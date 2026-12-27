@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   Activity,
+  BarChart3,
   CheckCircle2,
   Clock,
   Compass,
@@ -16,9 +17,8 @@ import {
 } from "lucide-react";
 
 import AgentsPanel from "@/components/AgentsPanel";
+import AnalyticsPanel from "@/components/AnalyticsPanel";
 import AttackLab from "@/components/AttackLab";
-import AuditPanel from "@/components/AuditPanel";
-import NetworkCharts from "@/components/NetworkCharts";
 import NetworkPipeline, {
   type ChatMessage,
   type LiveLogEntry,
@@ -75,7 +75,7 @@ const TOUR_STEPS: TourStep[] = [
     target: "tabs",
     title: "5. Explore the rest of MeritMesh",
     description:
-      "Try Security Tests to launch all 3 attacks, Agents to pause Nova and see auto-fallback, and Activity Log to verify nothing was altered.",
+      "Try Security Tests to launch all 3 attacks, Agents to pause Nova and see auto-fallback, and Analytics for charts, trust history & tamper-proof logs.",
   },
 ];
 
@@ -363,7 +363,7 @@ export default function HomePage() {
           { key: "mesh" as const, label: "Network", icon: Activity },
           { key: "attacks" as const, label: "Security Tests", icon: Zap },
           { key: "agents" as const, label: "Agents", icon: Users },
-          { key: "audit" as const, label: "Activity Log", icon: Shield },
+          { key: "audit" as const, label: "Analytics", icon: BarChart3 },
         ].map(({ key, label, icon: Icon }) => (
           <button
             key={key}
@@ -491,13 +491,6 @@ export default function HomePage() {
                 </div>
               )}
 
-              {/* Charts */}
-              <NetworkCharts
-                agents={data.agents}
-                tasks={data.tasks}
-                trustEvents={data.trust_events}
-              />
-
               {/* Read-only 24/7 Global Scheduled Runs (never reset by user Reset!) */}
               {cron && (
                 <div
@@ -535,10 +528,16 @@ export default function HomePage() {
 
           {tab === "attacks" && <AttackLab onComplete={load} />}
           {tab === "agents" && (
-            <AgentsPanel agents={data.agents} trustEvents={data.trust_events} onRefresh={load} />
+            <AgentsPanel agents={data.agents} onRefresh={load} />
           )}
           {tab === "audit" && (
-            <AuditPanel logs={data.audit_logs} initialIntegrity={data.audit_integrity} />
+            <AnalyticsPanel
+              agents={data.agents}
+              tasks={data.tasks}
+              trustEvents={data.trust_events}
+              auditLogs={data.audit_logs}
+              auditIntegrity={data.audit_integrity}
+            />
           )}
         </>
       )}
