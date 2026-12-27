@@ -35,6 +35,20 @@ import type { OverviewResponse } from "@/types/mesh";
 
 type TabKey = "mesh" | "attacks" | "agents" | "audit";
 
+const HASH_TO_TAB: Record<string, TabKey> = {
+  "#network": "mesh",
+  "#security-tests": "attacks",
+  "#agents": "agents",
+  "#analytics": "audit",
+};
+
+const TAB_TO_HASH: Record<TabKey, string> = {
+  mesh: "#network",
+  attacks: "#security-tests",
+  agents: "#agents",
+  audit: "#analytics",
+};
+
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function nowTime(): string {
@@ -117,6 +131,23 @@ export default function HomePage() {
     },
     []
   );
+
+  useEffect(() => {
+    const syncFromHash = () => {
+      const next = HASH_TO_TAB[window.location.hash];
+      if (next) setTab(next);
+    };
+    syncFromHash();
+    window.addEventListener("hashchange", syncFromHash);
+    return () => window.removeEventListener("hashchange", syncFromHash);
+  }, []);
+
+  const selectTab = useCallback((next: TabKey) => {
+    setTab(next);
+    if (typeof window !== "undefined") {
+      window.history.replaceState(null, "", TAB_TO_HASH[next]);
+    }
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -280,7 +311,7 @@ export default function HomePage() {
         open={tourOpen}
         steps={TOUR_STEPS}
         onStepChange={() => {
-          if (tab !== "mesh") setTab("mesh");
+          if (tab !== "mesh") selectTab("mesh");
         }}
         onClose={() => setTourOpen(false)}
       />
@@ -320,7 +351,7 @@ export default function HomePage() {
           )}
           <button
             onClick={() => {
-              setTab("mesh");
+              selectTab("mesh");
               setTourOpen(true);
             }}
             className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-300 dark:hover:bg-blue-500/20"
@@ -367,7 +398,7 @@ export default function HomePage() {
         ].map(({ key, label, icon: Icon }) => (
           <button
             key={key}
-            onClick={() => setTab(key)}
+            onClick={() => selectTab(key)}
             className={`inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
               tab === key
                 ? "bg-blue-600 text-white shadow-sm"
