@@ -54,6 +54,7 @@ export interface TrustEvent {
   event_type: string;
   reason: string;
   created_at: string;
+  task_mode?: string | null;
 }
 
 export interface AuditLog {

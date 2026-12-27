@@ -37,6 +37,18 @@ function summarizeDetail(detail: Record<string, unknown>): string {
   return "Recorded";
 }
 
+function formatTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString([], {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+}
+
 function actionDot(action: string) {
   if (action.includes("attack") || action.includes("rejected")) return "bg-rose-400";
   if (action.includes("kill") || action.includes("paused") || action.includes("blocked"))
@@ -70,6 +82,12 @@ export default function AuditPanel({ logs, initialIntegrity }: AuditPanelProps) 
     URL.revokeObjectURL(url);
   }
 
+  // Build map from entry_hash -> id so each row shows which previous row # it links to
+  const idByHash = new Map<string, number>();
+  for (const log of logs) {
+    idByHash.set(log.entry_hash, log.id);
+  }
+
   const chainPreview = [...logs].reverse().slice(-6);
 
   return (
@@ -90,8 +108,8 @@ export default function AuditPanel({ logs, initialIntegrity }: AuditPanelProps) 
             </h3>
             <p className="text-xs text-slate-400">
               {integrity.valid
-                ? "Every record is locked to the previous one — no past entry has been altered."
-                : "Integrity mismatch detected in the record chain."}
+                ? "Each record links to the one before it — zero tampering."
+                : "Integrity mismatch detected."}
             </p>
           </div>
         </div>
@@ -127,41 +145,60 @@ export default function AuditPanel({ logs, initialIntegrity }: AuditPanelProps) 
               >
                 #{log.id}
               </div>
-              {i < chainPreview.length - 1 && (
-                <Link2 className="h-3 w-3 text-slate-500" />
-              )}
+              {i < chainPreview.length - 1 && <Link2 className="h-3 w-3 text-slate-500" />}
             </div>
           ))}
           <span className="ml-2 shrink-0 text-[10px] text-slate-500">
-            {integrity.valid ? "All linked & verified ✓" : "Chain broken"}
+            {integrity.valid ? "Verified chain ✓" : "Chain broken"}
           </span>
         </div>
       )}
 
-      {/* Scrollable clean timeline feed */}
+      {/* Scrollable timeline with explicit per-row link status */}
       <div className="max-h-[300px] space-y-2 overflow-y-auto rounded-xl border border-slate-800/80 bg-slate-950/40 p-2.5 pr-2">
-        {logs.map((log) => (
-          <div
-            key={log.id}
-            className="flex items-start gap-3 rounded-xl border border-slate-800/80 bg-slate-900/70 px-3 py-2.5 text-xs"
-          >
-            <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${actionDot(log.action)}`} />
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold text-white">
-                    {ACTION_LABELS[log.action] ?? log.action}
-                  </span>
-                  <span className="text-slate-400">by {log.actor_id}</span>
+        {logs.map((log) => {
+          const isBroken = !integrity.valid && integrity.broken_at_id === log.id;
+          const prevId = log.prev_hash === "GENESIS" ? null : idByHash.get(log.prev_hash);
+
+          return (
+            <div
+              key={log.id}
+              className="flex items-start gap-3 rounded-xl border border-slate-800/80 bg-slate-900/70 px-3 py-2.5 text-xs"
+            >
+              <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${actionDot(log.action)}`} />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-white">
+                      {ACTION_LABELS[log.action] ?? log.action}
+                    </span>
+                    <span className="text-slate-400">by {log.actor_id}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                        isBroken
+                          ? "bg-rose-500/20 text-rose-300"
+                          : "bg-emerald-500/15 text-emerald-300"
+                      }`}
+                    >
+                      <Link2 className="h-2.5 w-2.5" />
+                      {isBroken
+                        ? "Broken"
+                        : log.prev_hash === "GENESIS"
+                        ? "Start"
+                        : prevId
+                        ? `#${prevId} → #${log.id}`
+                        : `Linked #${log.id}`}
+                    </span>
+                    <span className="text-[10px] text-slate-500">{formatTime(log.created_at)}</span>
+                  </div>
                 </div>
-                <span className="font-mono text-[10px] text-slate-500">
-                  #{log.id}
-                </span>
+                <p className="mt-0.5 text-slate-400">{summarizeDetail(log.detail)}</p>
               </div>
-              <p className="mt-0.5 text-slate-400">{summarizeDetail(log.detail)}</p>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

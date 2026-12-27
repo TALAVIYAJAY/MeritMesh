@@ -114,7 +114,15 @@ def overview():
         (ws,),
     )
     trust_events = fetch_all(
-        "SELECT * FROM trust_events WHERE workspace_id = ? ORDER BY id DESC LIMIT 20",
+        """
+        SELECT te.*, t.mode AS task_mode
+        FROM trust_events te
+        LEFT JOIN tasks t
+          ON te.workspace_id = t.workspace_id AND te.task_id = t.id
+        WHERE te.workspace_id = ?
+        ORDER BY te.id DESC
+        LIMIT 50
+        """,
         (ws,),
     )
     audit_rows = fetch_all(
