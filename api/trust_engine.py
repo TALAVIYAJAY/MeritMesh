@@ -6,7 +6,7 @@ and modify live during the final round.
 
 from typing import Any, Dict, Optional
 
-from api.db import execute, fetch_one, utc_now
+from api.db import execute, fetch_one, get_workspace, utc_now
 
 # --- Tunable Reputation Constants (edit here during live demo) ---
 MIN_TRUST_SCORE = 0.0
@@ -34,7 +34,11 @@ def apply_trust_event(
     weight: float = 1.0,
 ) -> Dict[str, Any]:
     """Update an agent's trust score and write an immutable ledger row."""
-    agent = fetch_one("SELECT id, trust_score, status FROM agents WHERE id = ?", (agent_id,))
+    ws = get_workspace()
+    agent = fetch_one(
+        "SELECT id, trust_score, status FROM agents WHERE workspace_id = ? AND id = ?",
+        (ws, agent_id),
+    )
     if not agent:
         return {"error": f"Unknown agent: {agent_id}"}
 
@@ -47,17 +51,18 @@ def apply_trust_event(
         new_status = "suspended"
 
     execute(
-        "UPDATE agents SET trust_score = ?, status = ? WHERE id = ?",
-        (score_after, new_status, agent_id),
+        "UPDATE agents SET trust_score = ?, status = ? WHERE workspace_id = ? AND id = ?",
+        (score_after, new_status, ws, agent_id),
     )
     execute(
         """
         INSERT INTO trust_events (
-            agent_id, task_id, delta, score_before, score_after,
+            workspace_id, agent_id, task_id, delta, score_before, score_after,
             weight, event_type, reason, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
+            ws,
             agent_id,
             task_id,
             effective_delta,
@@ -86,19 +91,14 @@ def evaluate_review_weight(
     target_id: str,
     task_id: Optional[str],
 ) -> Dict[str, Any]:
-    """Determine if a review is allowed and how much weight it should carry.
-
-    Rules (why fake reviews are hard to cheat):
-    1. No self-reviews.
-    2. Must reference a verified task receipt linking reviewer and target.
-    3. New accounts (tasks_completed == 0) or flagged Sybil accounts get ~0 weight.
-    """
+    """Determine if a review is allowed and how much weight it should carry."""
+    ws = get_workspace()
     if reviewer_id == target_id:
         return {"allowed": False, "weight": 0.0, "reason": "Self-review blocked"}
 
     reviewer = fetch_one(
-        "SELECT id, trust_score, tasks_completed, is_sybil FROM agents WHERE id = ?",
-        (reviewer_id,),
+        "SELECT id, trust_score, tasks_completed, is_sybil FROM agents WHERE workspace_id = ? AND id = ?",
+        (ws, reviewer_id),
     )
     if not reviewer:
         return {"allowed": False, "weight": 0.0, "reason": "Unknown reviewer"}
@@ -111,8 +111,8 @@ def evaluate_review_weight(
         }
 
     task = fetch_one(
-        "SELECT id, status, receipt_hash, scout_id, analyst_id, verifier_id FROM tasks WHERE id = ?",
-        (task_id,),
+        "SELECT id, status, receipt_hash, scout_id, analyst_id, verifier_id FROM tasks WHERE workspace_id = ? AND id = ?",
+        (ws, task_id),
     )
     if not task or task["status"] != "verified" or not task["receipt_hash"]:
         return {

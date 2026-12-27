@@ -17,6 +17,7 @@ from api.db import (
     execute,
     fetch_all,
     fetch_one,
+    get_workspace,
     is_kill_switch_active,
     record_nonce,
     utc_now,
@@ -32,7 +33,10 @@ GEMINI_MODEL = "gemini-3.1-flash-lite"
 
 
 def _get_private_key(agent_id: str) -> str:
-    row = fetch_one("SELECT private_key FROM agent_keys WHERE agent_id = ?", (agent_id,))
+    row = fetch_one(
+        "SELECT private_key FROM agent_keys WHERE workspace_id = ? AND agent_id = ?",
+        (get_workspace(), agent_id),
+    )
     return row["private_key"] if row else ""
 
 
@@ -54,7 +58,10 @@ def verify_signed_message(message: Dict[str, Any]) -> Dict[str, Any]:
     sender_id = envelope.get("sender_id", "")
     nonce = envelope.get("nonce", "")
 
-    agent = fetch_one("SELECT id, public_key, status FROM agents WHERE id = ?", (sender_id,))
+    agent = fetch_one(
+        "SELECT id, public_key, status FROM agents WHERE workspace_id = ? AND id = ?",
+        (get_workspace(), sender_id),
+    )
     if not agent:
         return {"ok": False, "reason": f"Unknown sender agent '{sender_id}'"}
     if agent["status"] == "killed":
@@ -72,7 +79,8 @@ def discover_agent(required_capability: str, exclude_ids: Optional[List[str]] = 
     """Autonomous discovery: pick the highest-trust active agent with the capability."""
     excluded = set(exclude_ids or [])
     candidates = fetch_all(
-        "SELECT * FROM agents WHERE status = 'active' AND is_sybil = 0 ORDER BY trust_score DESC"
+        "SELECT * FROM agents WHERE workspace_id = ? AND status = 'active' AND is_sybil = 0 ORDER BY trust_score DESC",
+        (get_workspace(),),
     )
     for agent in candidates:
         if agent["id"] in excluded:
@@ -200,7 +208,10 @@ def run_collaborative_task(
     # 1. Autonomous Discovery (no human picking unless attack explicitly injects a rogue analyst)
     scout = discover_agent("corpus_search")
     analyst = (
-        fetch_one("SELECT * FROM agents WHERE id = ?", (forced_analyst_id,))
+        fetch_one(
+            "SELECT * FROM agents WHERE workspace_id = ? AND id = ?",
+            (get_workspace(), forced_analyst_id),
+        )
         if forced_analyst_id
         else discover_agent("brief_synthesis")
     )
@@ -277,8 +288,8 @@ def run_collaborative_task(
         receipt_hash = sha256_hex(receipt_payload)[:24]
         for participant in (scout, analyst, verifier):
             execute(
-                "UPDATE agents SET tasks_completed = tasks_completed + 1 WHERE id = ?",
-                (participant["id"],),
+                "UPDATE agents SET tasks_completed = tasks_completed + 1 WHERE workspace_id = ? AND id = ?",
+                (get_workspace(), participant["id"]),
             )
             trust_updates.append(
                 apply_trust_event(
@@ -303,11 +314,12 @@ def run_collaborative_task(
     execute(
         """
         INSERT INTO tasks (
-            id, topic_id, topic_title, status, scout_id, analyst_id, verifier_id,
+            workspace_id, id, topic_id, topic_title, status, scout_id, analyst_id, verifier_id,
             brief_json, verdict_json, receipt_hash, mode, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
+            get_workspace(),
             task_id,
             topic["id"],
             topic["title"],

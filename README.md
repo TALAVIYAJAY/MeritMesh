@@ -25,7 +25,8 @@ src/
   types/mesh.ts    # Shared TypeScript interfaces
 ```
 
-## Database Schema (6 Tables)
+## Database Schema (6 Tables — Isolated Per Anonymous Workspace)
+Every browser visitor automatically receives an anonymous `X-Workspace-Id` (stored in `localStorage` — **zero login, zero password, zero cross-user pollution**). All 6 tables are scoped by `workspace_id`:
 1. **`agents`** — Public profiles, capabilities, permission scopes, Ed25519 public key, trust score, status (`active` / `killed` / `suspended`).
 2. **`agent_keys`** — Isolated 1:1 private key vault (never exposed by APIs).
 3. **`tasks`** — Full 3-agent runs (`scout_id → analyst_id → verifier_id`), drafted brief, verifier verdict, and receipt hash.

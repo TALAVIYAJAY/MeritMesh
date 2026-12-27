@@ -29,9 +29,11 @@ from api.db import (
     fetch_all,
     fetch_one,
     get_state,
+    get_workspace,
     is_kill_switch_active,
     reset_demo_network,
     set_state,
+    set_workspace,
     utc_now,
     verify_audit_chain,
 )
@@ -78,16 +80,19 @@ class GlobalKillRequest(BaseModel):
 
 @app.middleware("http")
 async def _bootstrap_db(request, call_next):
+    set_workspace(request.headers.get("X-Workspace-Id"))
     ensure_db()
     return await call_next(request)
 
 
 @app.get("/api/py/health")
 def health():
-    agents = fetch_one("SELECT COUNT(*) AS cnt FROM agents")
-    tasks = fetch_one("SELECT COUNT(*) AS cnt FROM tasks")
+    ws = get_workspace()
+    agents = fetch_one("SELECT COUNT(*) AS cnt FROM agents WHERE workspace_id = ?", (ws,))
+    tasks = fetch_one("SELECT COUNT(*) AS cnt FROM tasks WHERE workspace_id = ?", (ws,))
     return {
         "status": "ok",
+        "workspace_id": ws,
         "db_engine": "postgres" if USE_POSTGRES else "sqlite",
         "gemini_configured": bool(os.getenv("GEMINI_API_KEY", "").strip()),
         "gemini_model": GEMINI_MODEL,
@@ -99,10 +104,23 @@ def health():
 
 @app.get("/api/py/overview")
 def overview():
-    agent_rows = fetch_all("SELECT * FROM agents ORDER BY is_sybil ASC, trust_score DESC")
-    tasks = fetch_all("SELECT * FROM tasks ORDER BY created_at DESC LIMIT 12")
-    trust_events = fetch_all("SELECT * FROM trust_events ORDER BY id DESC LIMIT 20")
-    audit_rows = fetch_all("SELECT * FROM audit_logs ORDER BY id DESC LIMIT 25")
+    ws = get_workspace()
+    agent_rows = fetch_all(
+        "SELECT * FROM agents WHERE workspace_id = ? ORDER BY is_sybil ASC, trust_score DESC",
+        (ws,),
+    )
+    tasks = fetch_all(
+        "SELECT * FROM tasks WHERE workspace_id = ? ORDER BY created_at DESC LIMIT 12",
+        (ws,),
+    )
+    trust_events = fetch_all(
+        "SELECT * FROM trust_events WHERE workspace_id = ? ORDER BY id DESC LIMIT 20",
+        (ws,),
+    )
+    audit_rows = fetch_all(
+        "SELECT * FROM audit_logs WHERE workspace_id = ? ORDER BY id DESC LIMIT 25",
+        (ws,),
+    )
 
     return {
         "db_engine": "postgres" if USE_POSTGRES else "sqlite",
@@ -155,10 +173,17 @@ def trigger_attack(attack_name: str):
 def set_agent_status(agent_id: str, req: KillAgentRequest):
     if req.status not in {"active", "killed"}:
         raise HTTPException(status_code=400, detail="status must be 'active' or 'killed'")
-    agent = fetch_one("SELECT id, name FROM agents WHERE id = ?", (agent_id,))
+    ws = get_workspace()
+    agent = fetch_one(
+        "SELECT id, name FROM agents WHERE workspace_id = ? AND id = ?",
+        (ws, agent_id),
+    )
     if not agent:
         raise HTTPException(status_code=404, detail="Agent not found")
-    execute("UPDATE agents SET status = ? WHERE id = ?", (req.status, agent_id))
+    execute(
+        "UPDATE agents SET status = ? WHERE workspace_id = ? AND id = ?",
+        (req.status, ws, agent_id),
+    )
     append_audit(
         "human-operator",
         "agent_killed" if req.status == "killed" else "agent_resumed",

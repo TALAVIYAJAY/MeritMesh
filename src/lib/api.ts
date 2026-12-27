@@ -1,12 +1,24 @@
 import type { AttackReport, AuditIntegrity, OverviewResponse } from "@/types/mesh";
 
 const BASE = "/api/py";
+const WORKSPACE_KEY = "meritmesh_workspace_id";
+
+function getWorkspaceId(): string {
+  if (typeof window === "undefined") return "default";
+  let id = window.localStorage.getItem(WORKSPACE_KEY);
+  if (!id) {
+    id = `ws-${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+    window.localStorage.setItem(WORKSPACE_KEY, id);
+  }
+  return id;
+}
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
     ...init,
     headers: {
       "Content-Type": "application/json",
+      "X-Workspace-Id": getWorkspaceId(),
       ...(init?.headers ?? {}),
     },
     cache: "no-store",

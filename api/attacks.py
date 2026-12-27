@@ -14,7 +14,7 @@ from typing import Any, Dict
 
 from api.agents import run_collaborative_task, verify_signed_message
 from api.crypto_utils import generate_keypair, make_nonce, sign_payload
-from api.db import append_audit, execute, fetch_one, utc_now
+from api.db import append_audit, execute, fetch_one, get_workspace, utc_now
 from api.trust_engine import (
     FAKE_REVIEW_BLOCKED_DELTA,
     IMPERSONATION_PENALTY,
@@ -25,8 +25,9 @@ from api.trust_engine import (
 
 def run_impersonation_attack() -> Dict[str, Any]:
     """Attack 1: Rogue agent pretends to be Analyst-Nova using its own forged key."""
-    victim = fetch_one("SELECT * FROM agents WHERE id = 'analyst-nova'")
-    attacker = fetch_one("SELECT * FROM agents WHERE id = 'rogue-draft'")
+    ws = get_workspace()
+    victim = fetch_one("SELECT * FROM agents WHERE workspace_id = ? AND id = 'analyst-nova'", (ws,))
+    attacker = fetch_one("SELECT * FROM agents WHERE workspace_id = ? AND id = 'rogue-draft'", (ws,))
     if not victim or not attacker:
         return {"attack": "impersonation", "blocked": False, "error": "Seeded agents missing"}
 
@@ -75,7 +76,8 @@ def run_impersonation_attack() -> Dict[str, Any]:
 
 def run_fake_reviews_attack() -> Dict[str, Any]:
     """Attack 2: Four sock-puppet accounts spam 5-star reviews for Rogue-Draft."""
-    target = fetch_one("SELECT * FROM agents WHERE id = 'rogue-draft'")
+    ws = get_workspace()
+    target = fetch_one("SELECT * FROM agents WHERE workspace_id = ? AND id = 'rogue-draft'", (ws,))
     if not target:
         return {"attack": "fake_reviews", "blocked": False, "error": "Seeded target missing"}
 
@@ -91,13 +93,16 @@ def run_fake_reviews_attack() -> Dict[str, Any]:
         execute(
             """
             INSERT INTO agents (
-                id, name, role, owner, capabilities_json, scopes_json,
+                workspace_id, id, name, role, owner, capabilities_json, scopes_json,
                 public_key, trust_score, status, tasks_completed, is_sybil, created_at
-            ) VALUES (?, ?, 'reviewer', 'Sock-Puppet Cluster', '[]', '[]', ?, 10.0, 'active', 0, 1, ?)
+            ) VALUES (?, ?, ?, 'reviewer', 'Sock-Puppet Cluster', '[]', '[]', ?, 10.0, 'active', 0, 1, ?)
             """,
-            (sid, f"FakeBot-{i+1}", pub_key, now),
+            (ws, sid, f"FakeBot-{i+1}", pub_key, now),
         )
-        execute("INSERT INTO agent_keys (agent_id, private_key) VALUES (?, ?)", (sid, priv_key))
+        execute(
+            "INSERT INTO agent_keys (workspace_id, agent_id, private_key) VALUES (?, ?, ?)",
+            (ws, sid, priv_key),
+        )
 
         # Attempt fake review WITHOUT a valid verified task receipt
         verdict = evaluate_review_weight(reviewer_id=sid, target_id=target["id"], task_id=None)
@@ -110,7 +115,7 @@ def run_fake_reviews_attack() -> Dict[str, Any]:
             reason=f"Blocked sock-puppet review from {sid}: {verdict['reason']}",
         )
 
-    updated = fetch_one("SELECT trust_score FROM agents WHERE id = ?", (target["id"],))
+    updated = fetch_one("SELECT trust_score FROM agents WHERE workspace_id = ? AND id = ?", (ws, target["id"]))
     rep_after = float(updated["trust_score"]) if updated else rep_before
     blocked = all(not r["allowed"] for r in results)
 
@@ -136,14 +141,15 @@ def run_fake_reviews_attack() -> Dict[str, Any]:
 
 def run_bad_work_attack() -> Dict[str, Any]:
     """Attack 3: Rogue-Draft submits fabricated citations; Verifier catches & slashes."""
-    rogue = fetch_one("SELECT * FROM agents WHERE id = 'rogue-draft'")
+    ws = get_workspace()
+    rogue = fetch_one("SELECT * FROM agents WHERE workspace_id = ? AND id = 'rogue-draft'", (ws,))
     if not rogue:
         return {"attack": "bad_work", "blocked": False, "error": "Seeded rogue missing"}
 
     rep_before = float(rogue["trust_score"])
     # Temporarily ensure rogue is active (not already killed/suspended) so judges can re-run demo
     if rogue["status"] == "suspended":
-        execute("UPDATE agents SET status = 'active' WHERE id = 'rogue-draft'")
+        execute("UPDATE agents SET status = 'active' WHERE workspace_id = ? AND id = 'rogue-draft'", (ws,))
 
     task_result = run_collaborative_task(
         topic_id="edtech-ai-tutors",
@@ -166,7 +172,7 @@ def run_bad_work_attack() -> Dict[str, Any]:
             "proof": task_result,
         }
 
-    updated = fetch_one("SELECT trust_score, status FROM agents WHERE id = 'rogue-draft'")
+    updated = fetch_one("SELECT trust_score, status FROM agents WHERE workspace_id = ? AND id = 'rogue-draft'", (ws,))
     rep_after = float(updated["trust_score"]) if updated else rep_before
 
     # Automatically reroute the failed task to the best healthy peer!
