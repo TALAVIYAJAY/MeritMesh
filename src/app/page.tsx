@@ -67,9 +67,9 @@ const TOUR_STEPS: TourStep[] = [
   },
   {
     target: "global-cron",
-    title: "4. 24/7 Scheduled Runs (Read-only)",
+    title: "4. 24/7 Scheduled Runs",
     description:
-      "A shared automated schedule runs every 6 hours to save API quota. Clicking Reset never erases this global history.",
+      "Runs automatically every 6 hours in a shared read-only log.",
   },
   {
     target: "tabs",
@@ -416,7 +416,7 @@ export default function HomePage() {
                   </button>
                 </div>
                 <span className="text-xs text-slate-500 dark:text-slate-400">
-                  Private sandbox · Jobs completed:{" "}
+                  Jobs completed:{" "}
                   <strong className="text-slate-900 dark:text-white">{data.tasks.length}</strong>
                 </span>
               </div>
@@ -512,8 +512,8 @@ export default function HomePage() {
                       </div>
                       <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                         {cron.latest_task
-                          ? `Last run: “${cron.latest_task.topic_title}” (${cron.latest_task.status}) · Total scheduled runs: ${cron.total_runs}`
-                          : "Scheduled automatically every 6 hours to keep API usage minimal. Protected from user Reset."}
+                          ? `Last run: “${cron.latest_task.topic_title}” (${cron.latest_task.status}) · ${cron.total_runs} runs`
+                          : "Runs automatically every 6 hours."}
                       </p>
                     </div>
                   </div>

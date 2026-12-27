@@ -335,7 +335,7 @@ export default function AttackLab({ onComplete }: AttackLabProps) {
                   </div>
                 ) : (
                   <div className="rounded-xl border border-dashed border-slate-800 bg-slate-950/40 px-3 py-4 text-center text-[11px] text-slate-500">
-                    Click below to see how MeritMesh stops this attack.
+                    Click below to run this test.
                   </div>
                 )}
               </div>
@@ -376,7 +376,7 @@ export default function AttackLab({ onComplete }: AttackLabProps) {
 
         {logs.length === 0 ? (
           <p className="py-3 text-center text-xs text-slate-500">
-            Attack results will appear here live. All tests run inside your own private sandbox.
+            Attack results appear here.
           </p>
         ) : (
           <div className="max-h-52 space-y-2 overflow-y-auto pr-1 text-xs">

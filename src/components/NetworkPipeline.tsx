@@ -204,7 +204,7 @@ export default function NetworkPipeline({
               How the Team Works Together
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Each job moves left to right. Step 2 automatically picks the highest-trust available writer.
+              Each job moves left to right. Best available writer is picked automatically.
             </p>
           </div>
 
@@ -277,7 +277,7 @@ export default function NetworkPipeline({
 
           {chatMessages.length === 0 ? (
             <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-400">
-              Click <strong className="text-blue-600 dark:text-blue-400">Run Task</strong> above to watch the agents talk here step by step.
+              Click <strong className="text-blue-600 dark:text-blue-400">Run Task</strong> to start.
             </div>
           ) : (
             <div className="space-y-2.5">
@@ -321,7 +321,7 @@ export default function NetworkPipeline({
         <div className="max-h-[420px] flex-1 space-y-2 overflow-y-auto pr-1 text-xs lg:max-h-[520px]">
           {liveLogs.length === 0 ? (
             <div className="py-10 text-center text-xs text-slate-400 dark:text-slate-500">
-              Events appear here in real time as you run a task or pause the network.
+              Live events appear here.
             </div>
           ) : (
             liveLogs.map((entry) => (

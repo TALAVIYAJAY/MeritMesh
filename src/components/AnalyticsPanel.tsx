@@ -44,7 +44,7 @@ export default function AnalyticsPanel({
         <div className="mb-4">
           <h3 className="text-sm font-bold text-white">Trust Score Trend &amp; History</h3>
           <p className="text-xs text-slate-400">
-            Every trust increase or penalty is plotted below with a clear plain-English reason.
+            Every trust increase or penalty with its reason.
           </p>
         </div>
 
@@ -154,8 +154,7 @@ export default function AnalyticsPanel({
         {/* Compact Scrollable Trust Score History */}
         {trustEvents.length === 0 ? (
           <p className="py-4 text-center text-xs text-slate-400">
-            No trust updates yet. Run a task on <strong>Network</strong> or a test on{" "}
-            <strong>Security Tests</strong> to populate charts.
+            No trust updates yet.
           </p>
         ) : (
           <div className="max-h-[260px] overflow-y-auto rounded-xl border border-slate-800/80 bg-slate-950/40 p-2 sm:p-3">

@@ -107,11 +107,9 @@ export default function AgentsPanel({ agents, onRefresh }: AgentsPanelProps) {
       <div className="flex items-start gap-3 rounded-2xl border border-blue-500/30 bg-blue-950/30 p-4 text-xs">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-400" />
         <p className="leading-relaxed text-blue-100">
-          <strong className="text-white">Human Control Tip:</strong> Try clicking{" "}
-          <strong>Pause Agent</strong> on <strong>Analyst-Nova</strong>, then go back to{" "}
-          <strong>Network</strong> and run a task — <strong>Scout-Alpha</strong> will automatically
-          switch to <strong>Analyst-Vega</strong>! Trust charts &amp; history now live in{" "}
-          <strong>Analytics</strong>.
+          <strong className="text-white">Tip:</strong> Pause <strong>Analyst-Nova</strong> and run a
+          task on <strong>Network</strong> — <strong>Scout-Alpha</strong> switches to{" "}
+          <strong>Analyst-Vega</strong> automatically.
         </p>
       </div>
 
