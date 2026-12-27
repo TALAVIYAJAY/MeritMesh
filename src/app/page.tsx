@@ -6,12 +6,10 @@ import {
   CheckCircle2,
   Clock,
   Compass,
-  Moon,
   Play,
   RotateCcw,
   Shield,
   ShieldOff,
-  Sun,
   Users,
   XCircle,
   Zap,
@@ -88,7 +86,6 @@ export default function HomePage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tourOpen, setTourOpen] = useState(false);
-  const [isDark, setIsDark] = useState(false);
 
   // Live Network page state
   const [stepStates, setStepStates] = useState<[StepState, StepState, StepState]>([
@@ -100,21 +97,6 @@ export default function HomePage() {
   const [rewardFlash, setRewardFlash] = useState(false);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [liveLogs, setLiveLogs] = useState<LiveLogEntry[]>([]);
-
-  // Initialize theme (calm Light default)
-  useEffect(() => {
-    const saved = window.localStorage.getItem("meritmesh_theme");
-    const dark = saved === "dark";
-    setIsDark(dark);
-    document.documentElement.classList.toggle("dark", dark);
-  }, []);
-
-  function toggleTheme() {
-    const next = !isDark;
-    setIsDark(next);
-    document.documentElement.classList.toggle("dark", next);
-    window.localStorage.setItem("meritmesh_theme", next ? "dark" : "light");
-  }
 
   const pushLog = useCallback(
     (actor: string, text: string, tone: LiveLogEntry["tone"] = "info") => {
@@ -344,14 +326,6 @@ export default function HomePage() {
             className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-300 dark:hover:bg-blue-500/20"
           >
             <Compass className="h-3.5 w-3.5" /> Tour
-          </button>
-          <button
-            onClick={toggleTheme}
-            title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-          >
-            {isDark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-            {isDark ? "Light" : "Dark"}
           </button>
           <button
             onClick={handleKillSwitch}
