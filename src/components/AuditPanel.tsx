@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, Download, Link2, ShieldAlert } from "lucide-react";
+import { CheckCircle2, Link2, Loader2, ShieldAlert, ShieldCheck } from "lucide-react";
 
 import { verifyAuditChain } from "@/lib/api";
 import type { AuditIntegrity, AuditLog } from "@/types/mesh";
@@ -10,6 +10,8 @@ interface AuditPanelProps {
   logs: AuditLog[];
   initialIntegrity: AuditIntegrity;
 }
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const ACTION_LABELS: Record<string, string> = {
   network_initialized: "Network Started",
@@ -59,36 +61,48 @@ function actionDot(action: string) {
 export default function AuditPanel({ logs, initialIntegrity }: AuditPanelProps) {
   const [integrity, setIntegrity] = useState<AuditIntegrity>(initialIntegrity);
   const [checking, setChecking] = useState(false);
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const chainPreview = [...logs].reverse().slice(-6);
 
   async function handleVerify() {
     setChecking(true);
+    setFeedback(null);
+    const apiPromise = verifyAuditChain();
+
+    // Sweep highlight across linked chain blocks so the check feels alive
+    for (let i = 0; i < chainPreview.length; i++) {
+      setActiveIndex(i);
+      await wait(140);
+    }
+
     try {
-      const res = await verifyAuditChain();
+      const res = await apiPromise;
       setIntegrity(res);
+      setFeedback(
+        res.valid
+          ? {
+              ok: true,
+              text: `Verified! All ${res.checked} records are intact and unaltered.`,
+            }
+          : {
+              ok: false,
+              text: `Tampering detected at record #${res.broken_at_id}.`,
+            }
+      );
+    } catch {
+      setFeedback({ ok: false, text: "Could not verify log right now. Please try again." });
     } finally {
+      setActiveIndex(null);
       setChecking(false);
     }
   }
 
-  function exportJson() {
-    const blob = new Blob([JSON.stringify({ integrity, logs }, null, 2)], {
-      type: "application/json",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "meritmesh-activity-log.json";
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
-  // Build map from entry_hash -> id so each row shows which previous row # it links to
   const idByHash = new Map<string, number>();
   for (const log of logs) {
     idByHash.set(log.entry_hash, log.id);
   }
-
-  const chainPreview = [...logs].reverse().slice(-6);
 
   return (
     <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5">
@@ -108,48 +122,80 @@ export default function AuditPanel({ logs, initialIntegrity }: AuditPanelProps) 
             </h3>
             <p className="text-xs text-slate-400">
               {integrity.valid
-                ? "Each record links to the one before it — zero tampering."
+                ? "Each record links to the one before it."
                 : "Integrity mismatch detected."}
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={handleVerify}
-            disabled={checking}
-            className="min-h-[38px] flex-1 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-50 sm:flex-none"
-          >
-            {checking ? "Checking..." : "Verify Log"}
-          </button>
-          <button
-            onClick={exportJson}
-            className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800/80 px-3.5 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800 sm:flex-none"
-          >
-            <Download className="h-3.5 w-3.5" /> Export JSON
-          </button>
-        </div>
+
+        <button
+          onClick={handleVerify}
+          disabled={checking}
+          className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-1.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/25 disabled:opacity-60 sm:w-auto"
+        >
+          {checking ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <ShieldCheck className="h-3.5 w-3.5" />
+          )}
+          {checking ? "Verifying..." : "Verify Log"}
+        </button>
       </div>
 
-      {/* Mini visual linked chain strip */}
+      {/* Explicit verification result message */}
+      {feedback && (
+        <div
+          className={`mb-4 flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
+            feedback.ok
+              ? "border-emerald-500/40 bg-emerald-950/50 text-emerald-200"
+              : "border-rose-500/40 bg-rose-950/50 text-rose-200"
+          }`}
+        >
+          {feedback.ok ? (
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+          ) : (
+            <ShieldAlert className="h-4 w-4 shrink-0 text-rose-400" />
+          )}
+          <span>{feedback.text}</span>
+        </div>
+      )}
+
+      {/* Animated linked chain strip */}
       {chainPreview.length > 0 && (
         <div className="mb-4 flex items-center gap-1.5 overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/60 px-3 py-2.5">
-          {chainPreview.map((log, i) => (
-            <div key={log.id} className="flex shrink-0 items-center gap-1.5">
-              <div
-                className={`rounded-lg border px-2.5 py-1 font-mono text-[10px] font-semibold ${
-                  integrity.valid
-                    ? "border-emerald-500/30 bg-emerald-950/40 text-emerald-300"
-                    : "border-rose-500/40 bg-rose-950/40 text-rose-300"
-                }`}
-                title={`${ACTION_LABELS[log.action] ?? log.action}`}
-              >
-                #{log.id}
+          {chainPreview.map((log, i) => {
+            const isActive = activeIndex === i;
+            const isPassed = activeIndex !== null && i < activeIndex;
+            return (
+              <div key={log.id} className="flex shrink-0 items-center gap-1.5">
+                <div
+                  className={`rounded-lg border px-2.5 py-1 font-mono text-[10px] font-semibold transition-all duration-150 ${
+                    isActive
+                      ? "scale-105 border-blue-400 bg-blue-500/25 text-blue-200 shadow-md shadow-blue-500/20"
+                      : isPassed || integrity.valid
+                      ? "border-emerald-500/35 bg-emerald-950/40 text-emerald-300"
+                      : "border-rose-500/40 bg-rose-950/40 text-rose-300"
+                  }`}
+                  title={ACTION_LABELS[log.action] ?? log.action}
+                >
+                  #{log.id}
+                </div>
+                {i < chainPreview.length - 1 && (
+                  <Link2
+                    className={`h-3 w-3 transition-colors ${
+                      isActive || isPassed ? "text-emerald-400" : "text-slate-500"
+                    }`}
+                  />
+                )}
               </div>
-              {i < chainPreview.length - 1 && <Link2 className="h-3 w-3 text-slate-500" />}
-            </div>
-          ))}
-          <span className="ml-2 shrink-0 text-[10px] text-slate-500">
-            {integrity.valid ? "Verified chain ✓" : "Chain broken"}
+            );
+          })}
+          <span className="ml-2 shrink-0 text-[10px] text-slate-400">
+            {checking
+              ? "Checking links..."
+              : integrity.valid
+              ? "Verified chain ✓"
+              : "Chain broken"}
           </span>
         </div>
       )}
