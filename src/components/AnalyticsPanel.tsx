@@ -445,7 +445,7 @@ export default function AnalyticsPanel({
             No scheduled runs recorded yet.
           </p>
         ) : (
-          <div className="max-h-[280px] space-y-2 overflow-y-auto rounded-xl border border-slate-800/80 bg-slate-950/40 p-2.5">
+          <div className="max-h-[360px] space-y-2 overflow-y-auto rounded-xl border border-slate-800/80 bg-slate-950/40 p-2.5 pr-2">
             {globalCron.tasks.map((ct) => {
               const isOpen = expandedCronTaskId === ct.id;
               const events = (globalCron.trust_events ?? []).filter((e) => e.task_id === ct.id);
