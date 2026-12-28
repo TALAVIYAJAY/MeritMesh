@@ -87,13 +87,14 @@ def run_fake_reviews_attack() -> Dict[str, Any]:
     results = []
 
     # Clean up any legacy random-ID duplicate bots from earlier test runs in this workspace
+    # (Use ? params so Postgres/psycopg never interprets '%' as a format placeholder.)
     execute(
-        "DELETE FROM agent_keys WHERE workspace_id = ? AND agent_id LIKE 'sybil-%' AND agent_id NOT LIKE 'sybil-bot-%'",
-        (ws,),
+        "DELETE FROM agent_keys WHERE workspace_id = ? AND agent_id LIKE ? AND agent_id NOT LIKE ?",
+        (ws, "sybil-%", "sybil-bot-%"),
     )
     execute(
-        "DELETE FROM agents WHERE workspace_id = ? AND is_sybil = 1 AND id NOT LIKE 'sybil-bot-%'",
-        (ws,),
+        "DELETE FROM agents WHERE workspace_id = ? AND is_sybil = 1 AND id NOT LIKE ?",
+        (ws, "sybil-bot-%"),
     )
 
     for i in range(4):
