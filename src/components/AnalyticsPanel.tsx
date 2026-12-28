@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Clock, Filter, Link2, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Clock, Filter, Link2, X } from "lucide-react";
 
 import AuditPanel from "@/components/AuditPanel";
 import NetworkCharts from "@/components/NetworkCharts";
@@ -74,6 +74,7 @@ export default function AnalyticsPanel({
   const [agentFilter, setAgentFilter] = useState<string>("all");
   const [timeFilter, setTimeFilter] = useState<TimeFilter>("all");
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+  const [expandedCronTaskId, setExpandedCronTaskId] = useState<string | null>(null);
 
   const mainAgents = agents.filter((a) => !a.is_sybil);
 
@@ -146,7 +147,6 @@ export default function AnalyticsPanel({
             >
               <option value="all">All Sources</option>
               <option value="manual">Manual Tasks</option>
-              <option value="cron">Scheduled (Cron)</option>
               <option value="test">Security Tests</option>
             </select>
             <select
@@ -427,7 +427,7 @@ export default function AnalyticsPanel({
               <h3 className="text-sm font-bold text-white">
                 24/7 Scheduled Cron History{" "}
                 <span className="font-normal text-slate-400">
-                  ({globalCron.total_runs} runs)
+                  ({globalCron.total_runs} {globalCron.total_runs === 1 ? "run" : "runs"})
                 </span>
               </h3>
               <p className="text-xs text-slate-400">
@@ -445,33 +445,81 @@ export default function AnalyticsPanel({
             No scheduled runs recorded yet.
           </p>
         ) : (
-          <div className="max-h-[240px] space-y-2 overflow-y-auto rounded-xl border border-slate-800/80 bg-slate-950/40 p-2.5">
-            {globalCron.tasks.map((ct) => (
-              <div
-                key={ct.id}
-                className="flex flex-col gap-1.5 rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-white">{ct.topic_title}</span>
-                    <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold text-sky-300">
-                      Cron
-                    </span>
-                    <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold capitalize text-emerald-300">
-                      {ct.status}
-                    </span>
-                  </div>
-                  <div className="mt-0.5 text-[11px] text-slate-400">
-                    {ct.scout_id ?? "scout-alpha"} → {ct.analyst_id ?? "analyst-nova"} →{" "}
-                    {ct.verifier_id ?? "verifier-prime"}
-                    {ct.receipt_hash ? ` · Receipt #${ct.receipt_hash.slice(0, 8)}` : ""}
-                  </div>
+          <div className="max-h-[280px] space-y-2 overflow-y-auto rounded-xl border border-slate-800/80 bg-slate-950/40 p-2.5">
+            {globalCron.tasks.map((ct) => {
+              const isOpen = expandedCronTaskId === ct.id;
+              const events = (globalCron.trust_events ?? []).filter((e) => e.task_id === ct.id);
+              return (
+                <div
+                  key={ct.id}
+                  className="rounded-xl border border-slate-800 bg-slate-900/70 text-xs transition hover:border-slate-700"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setExpandedCronTaskId(isOpen ? null : ct.id)}
+                    className="flex w-full cursor-pointer flex-col gap-1.5 px-3 py-2.5 text-left sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-white">{ct.topic_title}</span>
+                        <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold text-sky-300">
+                          Cron
+                        </span>
+                        <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold capitalize text-emerald-300">
+                          {ct.status}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-slate-400">
+                        {ct.scout_id ?? "scout-alpha"} → {ct.analyst_id ?? "analyst-nova"} →{" "}
+                        {ct.verifier_id ?? "verifier-prime"}
+                        {ct.receipt_hash ? ` · Receipt #${ct.receipt_hash.slice(0, 8)}` : ""}
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2 text-[11px] text-slate-500">
+                      <span>{formatTime(ct.created_at)}</span>
+                      {isOpen ? (
+                        <ChevronUp className="h-3.5 w-3.5 text-slate-400" />
+                      ) : (
+                        <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+                      )}
+                    </div>
+                  </button>
+
+                  {isOpen && (
+                    <div className="border-t border-slate-800 bg-slate-950/50 px-3 py-2.5">
+                      {events.length === 0 ? (
+                        <p className="text-[11px] text-slate-500">No trust details recorded.</p>
+                      ) : (
+                        <div className="space-y-1.5">
+                          {events.map((ev) => (
+                            <div
+                              key={ev.id}
+                              className="flex flex-wrap items-center justify-between gap-2 text-[11px]"
+                            >
+                              <span className="font-medium text-slate-200">{ev.agent_id}</span>
+                              <span className="font-mono text-slate-300">
+                                {ev.score_before} → {ev.score_after}{" "}
+                                <span
+                                  className={
+                                    ev.delta > 0
+                                      ? "font-semibold text-emerald-400"
+                                      : ev.delta < 0
+                                      ? "font-semibold text-rose-400"
+                                      : "text-slate-400"
+                                  }
+                                >
+                                  ({ev.delta > 0 ? `+${ev.delta}` : ev.delta})
+                                </span>
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
-                <span className="shrink-0 text-[11px] text-slate-500">
-                  {formatTime(ct.created_at)}
-                </span>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
