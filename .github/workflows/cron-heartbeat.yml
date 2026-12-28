@@ -2,8 +2,8 @@ name: MeritMesh Hourly Autonomous Cron
 
 on:
   schedule:
-    # Runs every 1 hour UTC
-    - cron: "0 * * * *"
+    # IST is UTC+5:30, so :30 UTC fires on the exact :00 IST hour (1:00 PM, 2:00 PM, etc.)
+    - cron: "30 * * * *"
   workflow_dispatch:
 
 jobs:
