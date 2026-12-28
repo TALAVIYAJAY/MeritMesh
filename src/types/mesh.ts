@@ -74,17 +74,24 @@ export interface AuditIntegrity {
   broken_at_id?: number;
 }
 
+export interface GlobalCronTask {
+  id: string;
+  topic_title: string;
+  status: string;
+  scout_id?: string | null;
+  analyst_id: string | null;
+  verifier_id?: string | null;
+  receipt_hash?: string | null;
+  created_at: string;
+}
+
 export interface GlobalCronInfo {
   schedule: string;
   total_runs: number;
   last_run_at: string;
-  latest_task: {
-    id: string;
-    topic_title: string;
-    status: string;
-    analyst_id: string | null;
-    created_at: string;
-  } | null;
+  latest_task: GlobalCronTask | null;
+  tasks?: GlobalCronTask[];
+  trust_events?: (TrustEvent & { topic_title?: string | null })[];
 }
 
 export interface OverviewResponse {

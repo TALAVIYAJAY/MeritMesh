@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Filter, Link2, X } from "lucide-react";
+import { Clock, Filter, Link2, X } from "lucide-react";
 
 import AuditPanel from "@/components/AuditPanel";
 import NetworkCharts from "@/components/NetworkCharts";
@@ -9,6 +9,7 @@ import type {
   AgentProfile,
   AuditIntegrity,
   AuditLog,
+  GlobalCronInfo,
   TaskRecord,
   TrustEvent,
 } from "@/types/mesh";
@@ -19,6 +20,7 @@ interface AnalyticsPanelProps {
   trustEvents: TrustEvent[];
   auditLogs: AuditLog[];
   auditIntegrity: AuditIntegrity;
+  globalCron: GlobalCronInfo;
 }
 
 const EVENT_LABELS: Record<string, string> = {
@@ -66,6 +68,7 @@ export default function AnalyticsPanel({
   trustEvents,
   auditLogs,
   auditIntegrity,
+  globalCron,
 }: AnalyticsPanelProps) {
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
   const [agentFilter, setAgentFilter] = useState<string>("all");
@@ -402,7 +405,67 @@ export default function AnalyticsPanel({
         )}
       </div>
 
-      {/* Row 3: Tamper-Proof Activity Log */}
+      {/* Row 3: Separate Shared 24/7 Scheduled Cron History (Read-Only) */}
+      <div className="rounded-2xl border border-sky-500/30 bg-slate-900/70 p-4 sm:p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-start gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-400">
+              <Clock className="h-4 w-4" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-white">
+                24/7 Scheduled Cron History{" "}
+                <span className="font-normal text-slate-400">
+                  ({globalCron.total_runs} runs)
+                </span>
+              </h3>
+              <p className="text-xs text-slate-400">
+                Shared read-only automated runs ({globalCron.schedule}) — never erased by Reset.
+              </p>
+            </div>
+          </div>
+          <span className="rounded-full bg-sky-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-sky-300">
+            Read-only · {globalCron.schedule}
+          </span>
+        </div>
+
+        {!globalCron.tasks || globalCron.tasks.length === 0 ? (
+          <p className="py-4 text-center text-xs text-slate-400">
+            No scheduled runs recorded yet.
+          </p>
+        ) : (
+          <div className="max-h-[240px] space-y-2 overflow-y-auto rounded-xl border border-slate-800/80 bg-slate-950/40 p-2.5">
+            {globalCron.tasks.map((ct) => (
+              <div
+                key={ct.id}
+                className="flex flex-col gap-1.5 rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-white">{ct.topic_title}</span>
+                    <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold text-sky-300">
+                      Cron
+                    </span>
+                    <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold capitalize text-emerald-300">
+                      {ct.status}
+                    </span>
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-slate-400">
+                    {ct.scout_id ?? "scout-alpha"} → {ct.analyst_id ?? "analyst-nova"} →{" "}
+                    {ct.verifier_id ?? "verifier-prime"}
+                    {ct.receipt_hash ? ` · Receipt #${ct.receipt_hash.slice(0, 8)}` : ""}
+                  </div>
+                </div>
+                <span className="shrink-0 text-[11px] text-slate-500">
+                  {formatTime(ct.created_at)}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Row 4: Tamper-Proof Activity Log */}
       <AuditPanel logs={auditLogs} initialIntegrity={auditIntegrity} />
     </div>
   );

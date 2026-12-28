@@ -83,7 +83,7 @@ const TOUR_STEPS: TourStep[] = [
     target: "global-cron",
     title: "4. 24/7 Scheduled Runs",
     description:
-      "Runs automatically every 6 hours in a shared read-only log.",
+      "Runs automatically every 1 hour in a shared read-only log.",
   },
   {
     target: "tabs",
@@ -544,7 +544,7 @@ export default function HomePage() {
                       <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                         {cron.latest_task
                           ? `Last run: “${cron.latest_task.topic_title}” (${cron.latest_task.status}) · ${cron.total_runs} runs`
-                          : "Runs automatically every 6 hours."}
+                          : "Runs automatically every 1 hour."}
                       </p>
                     </div>
                   </div>
@@ -568,6 +568,7 @@ export default function HomePage() {
               trustEvents={data.trust_events}
               auditLogs={data.audit_logs}
               auditIntegrity={data.audit_integrity}
+              globalCron={data.global_cron}
             />
           )}
         </>

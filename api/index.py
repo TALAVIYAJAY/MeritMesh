@@ -130,10 +130,23 @@ def overview():
         (ws,),
     )
 
-    # Read-only global 24/7 scheduled cron summary (never wiped by user Reset!)
+    # Read-only global 24/7 scheduled cron summary + full history (never wiped by user Reset!)
     cron_ws = "global-cron"
-    cron_last_task = fetch_one(
-        "SELECT id, topic_title, status, analyst_id, created_at FROM tasks WHERE workspace_id = ? ORDER BY created_at DESC LIMIT 1",
+    cron_tasks = fetch_all(
+        "SELECT id, topic_title, status, scout_id, analyst_id, verifier_id, receipt_hash, created_at FROM tasks WHERE workspace_id = ? ORDER BY created_at DESC LIMIT 30",
+        (cron_ws,),
+    )
+    cron_last_task = cron_tasks[0] if cron_tasks else None
+    cron_trust_events = fetch_all(
+        """
+        SELECT te.*, t.mode AS task_mode, t.topic_title AS topic_title
+        FROM trust_events te
+        LEFT JOIN tasks t
+          ON te.workspace_id = t.workspace_id AND te.task_id = t.id
+        WHERE te.workspace_id = ?
+        ORDER BY te.id DESC
+        LIMIT 50
+        """,
         (cron_ws,),
     )
     cron_count_row = fetch_one(
@@ -153,10 +166,12 @@ def overview():
         "heartbeat_count": int(get_state("heartbeat_count", "0") or 0),
         "last_heartbeat": get_state("last_heartbeat", ""),
         "global_cron": {
-            "schedule": "Every 6 hours",
+            "schedule": "Every 1 hour",
             "total_runs": int(cron_count_row["value"]) if cron_count_row and cron_count_row["value"] else 0,
             "last_run_at": cron_last_row["value"] if cron_last_row else "",
             "latest_task": cron_last_task,
+            "tasks": cron_tasks,
+            "trust_events": cron_trust_events,
         },
         "topics": TOPICS,
         "agents": [_format_agent(r) for r in agent_rows],

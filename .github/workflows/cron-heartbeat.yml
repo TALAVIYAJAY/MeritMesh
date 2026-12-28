@@ -1,9 +1,9 @@
-name: MeritMesh 6-Hour Autonomous Cron
+name: MeritMesh Hourly Autonomous Cron
 
 on:
   schedule:
-    # Runs every 6 hours UTC (~4 Gemini calls/day — low quota burn)
-    - cron: "0 */6 * * *"
+    # Runs every 1 hour UTC
+    - cron: "0 * * * *"
   workflow_dispatch:
 
 jobs:
