@@ -75,8 +75,12 @@ def verify_signed_message(message: Dict[str, Any]) -> Dict[str, Any]:
     return {"ok": True, "sender_id": sender_id, "reason": "Signature and nonce verified"}
 
 
-def discover_agent(required_capability: str, exclude_ids: Optional[List[str]] = None) -> Optional[Dict[str, Any]]:
-    """Autonomous discovery: pick the highest-trust active agent with the capability."""
+def discover_agent(
+    required_capability: str,
+    required_role: Optional[str] = None,
+    exclude_ids: Optional[List[str]] = None,
+) -> Optional[Dict[str, Any]]:
+    """Autonomous discovery: pick the highest-trust active agent matching role & capability."""
     excluded = set(exclude_ids or [])
     candidates = fetch_all(
         "SELECT * FROM agents WHERE workspace_id = ? AND status = 'active' AND is_sybil = 0 ORDER BY trust_score DESC",
@@ -84,6 +88,8 @@ def discover_agent(required_capability: str, exclude_ids: Optional[List[str]] = 
     )
     for agent in candidates:
         if agent["id"] in excluded:
+            continue
+        if required_role and agent["role"] != required_role:
             continue
         if float(agent["trust_score"]) < MIN_TRUST_TO_ACCEPT_TASK:
             continue
@@ -206,17 +212,17 @@ def run_collaborative_task(
     evidence = get_evidence(topic["id"])
     task_id = f"task-{uuid.uuid4().hex[:8]}"
 
-    # 1. Autonomous Discovery (no human picking unless attack explicitly injects a rogue analyst)
-    scout = discover_agent("corpus_search")
+    # 1. Autonomous Discovery with strict role separation (no human picking unless attack injects rogue)
+    scout = discover_agent("corpus_search", required_role="scout")
     analyst = (
         fetch_one(
             "SELECT * FROM agents WHERE workspace_id = ? AND id = ?",
             (get_workspace(), forced_analyst_id),
         )
         if forced_analyst_id
-        else discover_agent("brief_synthesis")
+        else discover_agent("brief_synthesis", required_role="analyst")
     )
-    verifier = discover_agent("citation_audit")
+    verifier = discover_agent("citation_audit", required_role="verifier")
 
     if not scout or not analyst or not verifier:
         missing = []
@@ -227,11 +233,12 @@ def run_collaborative_task(
         if not verifier:
             missing.append("Verifier-Prime (Fact Checker)")
         names = ", ".join(missing)
+        verb = "are" if len(missing) > 1 else "is"
         return {
             "status": "stopped",
             "reason_code": "agent_unavailable",
             "missing_agents": missing,
-            "message": f"Cannot run task because {names} is paused or suspended. Open the Agents tab and click Resume Agent to continue.",
+            "message": f"Cannot run task because {names} {verb} paused or suspended. Open the Agents tab and click Resume Agent to continue.",
             "available": {
                 "scout": scout["id"] if scout else None,
                 "analyst": analyst["id"] if analyst else None,

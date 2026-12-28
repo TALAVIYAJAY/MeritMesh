@@ -42,6 +42,7 @@ const SCOPE_LABELS: Record<string, string> = {
   "issue:verdict": "Check Facts",
   "sign:receipt": "Issue Receipts",
   "slash:trust": "Adjust Trust",
+  "attack:test": "Security Test",
 };
 
 function ringColor(agent: AgentProfile) {

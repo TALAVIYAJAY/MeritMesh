@@ -213,6 +213,10 @@ def create_tables() -> None:
         ]
         for stmt in statements:
             conn.execute(stmt)
+        # Ensure existing rogue-draft rows are strictly separated from production analyst roles
+        conn.execute(
+            "UPDATE agents SET role = 'rogue', capabilities_json = '[\"attack_simulation\"]' WHERE id = 'rogue-draft'"
+        )
         if not USE_POSTGRES:
             conn.commit()
 
@@ -385,10 +389,10 @@ def ensure_workspace_seeded() -> None:
         {
             "id": "rogue-draft",
             "name": "Rogue-Draft",
-            "role": "analyst",
+            "role": "rogue",
             "owner": "Unknown Sandbox Account",
-            "capabilities": ["brief_synthesis"],
-            "scopes": ["draft:brief"],
+            "capabilities": ["attack_simulation"],
+            "scopes": ["attack:test"],
             "trust_score": 48.0,
             "tasks_completed": 1,
         },
