@@ -86,23 +86,38 @@ def run_fake_reviews_attack() -> Dict[str, Any]:
     sybil_ids = []
     results = []
 
+    # Clean up any legacy random-ID duplicate bots from earlier test runs in this workspace
+    execute(
+        "DELETE FROM agent_keys WHERE workspace_id = ? AND agent_id LIKE 'sybil-%' AND agent_id NOT LIKE 'sybil-bot-%'",
+        (ws,),
+    )
+    execute(
+        "DELETE FROM agents WHERE workspace_id = ? AND is_sybil = 1 AND id NOT LIKE 'sybil-bot-%'",
+        (ws,),
+    )
+
     for i in range(4):
-        sid = f"sybil-{uuid.uuid4().hex[:6]}"
+        sid = f"sybil-bot-{i+1}"
         sybil_ids.append(sid)
-        pub_key, priv_key = generate_keypair()
-        execute(
-            """
-            INSERT INTO agents (
-                workspace_id, id, name, role, owner, capabilities_json, scopes_json,
-                public_key, trust_score, status, tasks_completed, is_sybil, created_at
-            ) VALUES (?, ?, ?, 'reviewer', 'Sock-Puppet Cluster', '[]', '[]', ?, 10.0, 'active', 0, 1, ?)
-            """,
-            (ws, sid, f"FakeBot-{i+1}", pub_key, now),
+        existing = fetch_one(
+            "SELECT id FROM agents WHERE workspace_id = ? AND id = ?",
+            (ws, sid),
         )
-        execute(
-            "INSERT INTO agent_keys (workspace_id, agent_id, private_key) VALUES (?, ?, ?)",
-            (ws, sid, priv_key),
-        )
+        if not existing:
+            pub_key, priv_key = generate_keypair()
+            execute(
+                """
+                INSERT INTO agents (
+                    workspace_id, id, name, role, owner, capabilities_json, scopes_json,
+                    public_key, trust_score, status, tasks_completed, is_sybil, created_at
+                ) VALUES (?, ?, ?, 'reviewer', 'Sock-Puppet Cluster', '[]', '[]', ?, 10.0, 'active', 0, 1, ?)
+                """,
+                (ws, sid, f"FakeBot-{i+1}", pub_key, now),
+            )
+            execute(
+                "INSERT INTO agent_keys (workspace_id, agent_id, private_key) VALUES (?, ?, ?)",
+                (ws, sid, priv_key),
+            )
 
         # Attempt fake review WITHOUT a valid verified task receipt
         verdict = evaluate_review_weight(reviewer_id=sid, target_id=target["id"], task_id=None)

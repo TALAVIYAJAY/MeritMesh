@@ -159,7 +159,9 @@ export default function AgentsPanel({ agents, onRefresh }: AgentsPanelProps) {
                   )}
 
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                    <span className="text-slate-400">{a.tasks_completed} jobs completed</span>
+                    <span className="text-slate-400">
+                      {a.tasks_completed} {a.tasks_completed === 1 ? "job" : "jobs"} completed
+                    </span>
                     <span
                       className={`rounded-full px-2.5 py-0.5 font-semibold capitalize ${
                         isPaused
