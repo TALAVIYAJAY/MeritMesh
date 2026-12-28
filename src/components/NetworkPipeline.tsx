@@ -49,8 +49,16 @@ const CHAT_STYLE: Record<ChatMessage["tone"], string> = {
   error: "border-rose-200 bg-rose-50/80 dark:border-rose-500/40 dark:bg-rose-950/30",
 };
 
-function StatusBadge({ state, killSwitch }: { state: StepState; killSwitch: boolean }) {
-  if (killSwitch) {
+function StatusBadge({
+  state,
+  killSwitch,
+  agentPaused,
+}: {
+  state: StepState;
+  killSwitch: boolean;
+  agentPaused: boolean;
+}) {
+  if (killSwitch || agentPaused) {
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
         <ShieldAlert className="h-3 w-3" /> Paused
@@ -107,15 +115,17 @@ function StepCard({
   accent: string;
 }) {
   const trust = agent ? Math.max(0, Math.min(100, agent.trust_score)) : 0;
-  const borderClass = killSwitch
-    ? "border-amber-300 dark:border-amber-500/40"
-    : state === "working"
-    ? "border-blue-500 shadow-md shadow-blue-500/10"
-    : state === "done"
-    ? "border-emerald-400 dark:border-emerald-500/60"
-    : state === "error"
-    ? "border-rose-400 dark:border-rose-500/60"
-    : "border-slate-200 dark:border-slate-800";
+  const agentPaused = agent?.status === "killed" || agent?.status === "suspended";
+  const borderClass =
+    killSwitch || agentPaused
+      ? "border-amber-300 dark:border-amber-500/40"
+      : state === "working"
+      ? "border-blue-500 shadow-md shadow-blue-500/10"
+      : state === "done"
+      ? "border-emerald-400 dark:border-emerald-500/60"
+      : state === "error"
+      ? "border-rose-400 dark:border-rose-500/60"
+      : "border-slate-200 dark:border-slate-800";
 
   return (
     <div
@@ -132,7 +142,7 @@ function StepCard({
           <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400">
             Step {stepNumber}
           </span>
-          <StatusBadge state={state} killSwitch={killSwitch} />
+          <StatusBadge state={state} killSwitch={killSwitch} agentPaused={agentPaused} />
         </div>
 
         <div className="text-base font-bold text-slate-900 dark:text-white">

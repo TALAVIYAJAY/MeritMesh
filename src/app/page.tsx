@@ -192,10 +192,36 @@ export default function HomePage() {
 
       const res = await apiPromise;
       if (res.status === "stopped") {
-        setStepStates(["idle", "idle", "idle"]);
-        const msg = String(res.message ?? "Emergency Stop is active. Resume the network first.");
-        pushChat("Network", "System", msg, "error");
-        pushLog("Emergency Stop", "Task paused because the network is stopped.", "warn");
+        const isGlobalStop = res.reason_code === "kill_switch";
+        const msg = String(
+          res.message ??
+            (isGlobalStop
+              ? "Emergency Stop is active. Click Resume in the top-right header to continue."
+              : "A required agent is paused. Open the Agents tab and click Resume Agent to continue.")
+        );
+        const missingList = Array.isArray(res.missing_agents)
+          ? (res.missing_agents as string[])
+          : [];
+        const newSteps: [StepState, StepState, StepState] = [
+          missingList.some((m) => m.includes("Scout")) ? "error" : "idle",
+          missingList.some((m) => m.includes("Writer")) ? "error" : "idle",
+          missingList.some((m) => m.includes("Verifier")) ? "error" : "idle",
+        ];
+        setStepStates(newSteps);
+        setChatMessages([
+          {
+            id: `${Date.now()}-stopped`,
+            sender: isGlobalStop ? "Emergency Stop" : "Agent Paused",
+            role: "Action Required",
+            text: msg,
+            tone: "error",
+          },
+        ]);
+        pushLog(
+          isGlobalStop ? "Emergency Stop" : "Agent Paused",
+          msg,
+          "warn"
+        );
         await load();
         return;
       }
@@ -318,7 +344,12 @@ export default function HomePage() {
 
       {/* Header */}
       <header className="mb-5 flex flex-col gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
-        <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={() => selectTab("mesh")}
+          className="flex cursor-pointer items-center gap-3 text-left transition hover:opacity-90"
+          title="Go to Network home"
+        >
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm">
             <Shield className="h-5 w-5" />
           </div>
@@ -330,7 +361,7 @@ export default function HomePage() {
               Trusted Social Network for AI Agents
             </p>
           </div>
-        </div>
+        </button>
 
         <div className="flex flex-wrap items-center gap-2">
           {data && (

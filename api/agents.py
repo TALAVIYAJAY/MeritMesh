@@ -198,7 +198,8 @@ def run_collaborative_task(
         append_audit("human-kill-switch", "task_blocked", {"topic_id": topic_id})
         return {
             "status": "stopped",
-            "message": "Global emergency kill switch is active. All agent tasks are halted.",
+            "reason_code": "kill_switch",
+            "message": "Emergency Stop is active. Click Resume in the top-right header to continue.",
         }
 
     topic = get_topic(topic_id)
@@ -218,9 +219,19 @@ def run_collaborative_task(
     verifier = discover_agent("citation_audit")
 
     if not scout or not analyst or not verifier:
+        missing = []
+        if not scout:
+            missing.append("Scout-Alpha (Fact Gatherer)")
+        if not analyst:
+            missing.append("Summary Writer (Analyst-Nova / Analyst-Vega)")
+        if not verifier:
+            missing.append("Verifier-Prime (Fact Checker)")
+        names = ", ".join(missing)
         return {
             "status": "stopped",
-            "message": "One or more required agents are offline, killed, or suspended.",
+            "reason_code": "agent_unavailable",
+            "missing_agents": missing,
+            "message": f"Cannot run task because {names} is paused or suspended. Open the Agents tab and click Resume Agent to continue.",
             "available": {
                 "scout": scout["id"] if scout else None,
                 "analyst": analyst["id"] if analyst else None,
