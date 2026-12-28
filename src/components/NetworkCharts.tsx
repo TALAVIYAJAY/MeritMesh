@@ -9,11 +9,11 @@ interface NetworkChartsProps {
 }
 
 function barColor(agent: AgentProfile) {
-  if (agent.status === "killed") return "#d97706";
-  if (agent.status === "suspended" || agent.trust_score < 30) return "#e11d48";
-  if (agent.id === "rogue-draft") return "#ea580c";
-  if (agent.trust_score >= 80) return "#059669";
-  return "#2563eb";
+  if (agent.status === "killed") return "#f59e0b";
+  if (agent.status === "suspended" || agent.trust_score < 30) return "#f43f5e";
+  if (agent.id === "rogue-draft") return "#f97316";
+  if (agent.trust_score >= 80) return "#10b981";
+  return "#3b82f6";
 }
 
 function shortRole(agent: AgentProfile) {
@@ -21,7 +21,7 @@ function shortRole(agent: AgentProfile) {
   if (agent.id === "analyst-nova") return "Writer";
   if (agent.id === "analyst-backup") return "Backup";
   if (agent.id === "verifier-prime") return "Checker";
-  if (agent.id === "rogue-draft") return "Test Agent";
+  if (agent.id === "rogue-draft") return "Test";
   return agent.role;
 }
 
@@ -46,54 +46,60 @@ export default function NetworkCharts({ agents, tasks, trustEvents }: NetworkCha
 
   return (
     <div className="grid gap-4 lg:grid-cols-12">
-      {/* Left: Trust Score Bar Chart */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:col-span-7 dark:border-slate-800 dark:bg-slate-900/60">
-        <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+      {/* Left: Ranked Trust Leaderboard */}
+      <div className="rounded-2xl border border-slate-800 bg-slate-900/75 p-4 shadow-sm sm:p-5 lg:col-span-7">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-              Trust Scores (0–100)
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Good work adds <span className="font-semibold text-emerald-600 dark:text-emerald-400">+4</span> · Cheating drops{" "}
-              <span className="font-semibold text-rose-600 dark:text-rose-400">−10 to −15</span>
+            <h3 className="text-sm font-bold text-white">Trust Scores (0–100)</h3>
+            <p className="text-xs text-slate-400">
+              <span className="font-semibold text-emerald-400">+4</span> verified ·{" "}
+              <span className="font-semibold text-rose-400">−10 / −15</span> penalty
             </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-medium text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
-            <span className="h-2 w-0.5 bg-rose-500" /> Auto-pause below 30
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-0.5 text-[11px] font-medium text-rose-300">
+            <span className="h-2 w-0.5 bg-rose-400" /> Auto-pause &lt; 30
           </span>
         </div>
 
-        <div className="relative space-y-3 pt-1">
-          <div className="pointer-events-none hidden sm:block">
-            <div
-              className="absolute top-0 bottom-0 z-10 border-l border-dashed border-rose-400/70"
-              style={{ left: "calc(124px + (100% - 174px) * 0.30)" }}
-            />
-          </div>
-
-          {mainAgents.map((agent) => {
+        <div className="space-y-3">
+          {mainAgents.map((agent, idx) => {
             const pct = Math.max(2, Math.min(100, agent.trust_score));
             const color = barColor(agent);
             return (
-              <div key={agent.id} className="flex items-center gap-3">
+              <div
+                key={agent.id}
+                className="flex items-center gap-3 rounded-xl border border-slate-800/70 bg-slate-950/50 px-3 py-2"
+              >
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-slate-800 font-mono text-[11px] font-bold text-slate-300">
+                  #{idx + 1}
+                </span>
                 <div className="w-28 shrink-0">
-                  <div className="truncate text-xs font-semibold text-slate-900 dark:text-slate-100">
-                    {agent.name}
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full"
+                      style={{ backgroundColor: color }}
+                    />
+                    <span className="truncate text-xs font-semibold text-white">{agent.name}</span>
                   </div>
-                  <div className="text-[10px] text-slate-500">{shortRole(agent)}</div>
+                  <span className="text-[10px] text-slate-400">{shortRole(agent)}</span>
                 </div>
-                <div className="relative h-5 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                <div className="relative h-3 flex-1 overflow-hidden rounded-full bg-slate-800/90">
                   <div
                     className="h-full rounded-full transition-all duration-700 ease-out"
-                    style={{ width: `${pct}%`, backgroundColor: color }}
+                    style={{
+                      width: `${pct}%`,
+                      background: `linear-gradient(90deg, ${color}99, ${color})`,
+                    }}
                   />
                   <div
-                    className="absolute top-0 bottom-0 w-px bg-rose-400/70 sm:hidden"
+                    className="absolute inset-y-0 w-0.5 bg-rose-400/80"
                     style={{ left: "30%" }}
+                    title="Auto-pause line at 30"
                   />
                 </div>
-                <div className="w-9 shrink-0 text-right font-mono text-xs font-bold text-slate-800 dark:text-slate-100">
+                <div className="w-12 shrink-0 text-right font-mono text-xs font-bold text-white">
                   {agent.trust_score.toFixed(0)}
+                  <span className="text-[10px] font-normal text-slate-500">/100</span>
                 </div>
               </div>
             );
@@ -101,28 +107,17 @@ export default function NetworkCharts({ agents, tasks, trustEvents }: NetworkCha
         </div>
       </div>
 
-      {/* Right: Activity Breakdown Donut */}
-      <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:col-span-5 dark:border-slate-800 dark:bg-slate-900/60">
-        <div>
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-            Activity Breakdown
-          </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Verified jobs vs. blocked threats in your sandbox.
-          </p>
+      {/* Right: Activity Breakdown Donut + Mini KPI Tiles */}
+      <div className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-900/75 p-4 shadow-sm sm:p-5 lg:col-span-5">
+        <div className="mb-3">
+          <h3 className="text-sm font-bold text-white">Activity Breakdown</h3>
+          <p className="text-xs text-slate-400">Verified jobs vs. blocked threats.</p>
         </div>
 
-        <div className="my-4 flex flex-col items-center gap-5 sm:flex-row sm:justify-center">
+        <div className="flex flex-1 flex-col items-center justify-center gap-5 sm:flex-row">
           <div className="relative h-32 w-32 shrink-0">
-            <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
-              <circle
-                cx="60"
-                cy="60"
-                r={r}
-                fill="none"
-                className="stroke-slate-100 dark:stroke-slate-800"
-                strokeWidth="12"
-              />
+            <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90 drop-shadow">
+              <circle cx="60" cy="60" r={r} fill="none" stroke="#1e293b" strokeWidth="12" />
               {totalEvents > 0 && (
                 <>
                   <circle
@@ -130,7 +125,7 @@ export default function NetworkCharts({ agents, tasks, trustEvents }: NetworkCha
                     cy="60"
                     r={r}
                     fill="none"
-                    stroke="#059669"
+                    stroke="#10b981"
                     strokeWidth="12"
                     strokeDasharray={`${verifiedLen} ${circ}`}
                     strokeDashoffset="0"
@@ -141,7 +136,7 @@ export default function NetworkCharts({ agents, tasks, trustEvents }: NetworkCha
                     cy="60"
                     r={r}
                     fill="none"
-                    stroke="#e11d48"
+                    stroke="#f43f5e"
                     strokeWidth="12"
                     strokeDasharray={`${rejectedLen} ${circ}`}
                     strokeDashoffset={-verifiedLen}
@@ -152,7 +147,7 @@ export default function NetworkCharts({ agents, tasks, trustEvents }: NetworkCha
                     cy="60"
                     r={r}
                     fill="none"
-                    stroke="#d97706"
+                    stroke="#f59e0b"
                     strokeWidth="12"
                     strokeDasharray={`${blockedLen} ${circ}`}
                     strokeDashoffset={-(verifiedLen + rejectedLen)}
@@ -162,29 +157,23 @@ export default function NetworkCharts({ agents, tasks, trustEvents }: NetworkCha
               )}
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-2xl font-bold text-slate-900 dark:text-white">{totalEvents}</span>
-              <span className="text-[10px] uppercase tracking-wide text-slate-400">Events</span>
+              <span className="text-2xl font-bold text-white">{totalEvents}</span>
+              <span className="text-[10px] uppercase tracking-wider text-slate-400">Total</span>
             </div>
           </div>
 
-          <div className="w-full space-y-2.5 text-xs sm:w-auto">
-            <div className="flex items-center justify-between gap-5">
-              <span className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
-                <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" /> Verified Jobs
-              </span>
-              <span className="font-mono font-bold text-slate-900 dark:text-white">{verifiedCount}</span>
+          <div className="grid w-full gap-2 sm:w-auto sm:min-w-[155px]">
+            <div className="flex items-center justify-between rounded-xl border border-emerald-500/25 bg-emerald-950/30 px-3 py-2 text-xs">
+              <span className="text-emerald-200">Verified Jobs</span>
+              <span className="font-mono text-sm font-bold text-emerald-300">{verifiedCount}</span>
             </div>
-            <div className="flex items-center justify-between gap-5">
-              <span className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
-                <span className="h-2.5 w-2.5 rounded-full bg-rose-600" /> Bad Work Caught
-              </span>
-              <span className="font-mono font-bold text-slate-900 dark:text-white">{rejectedCount}</span>
+            <div className="flex items-center justify-between rounded-xl border border-rose-500/25 bg-rose-950/30 px-3 py-2 text-xs">
+              <span className="text-rose-200">Bad Work</span>
+              <span className="font-mono text-sm font-bold text-rose-300">{rejectedCount}</span>
             </div>
-            <div className="flex items-center justify-between gap-5">
-              <span className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
-                <span className="h-2.5 w-2.5 rounded-full bg-amber-600" /> Attacks Blocked
-              </span>
-              <span className="font-mono font-bold text-slate-900 dark:text-white">{blockedAttacks}</span>
+            <div className="flex items-center justify-between rounded-xl border border-amber-500/25 bg-amber-950/30 px-3 py-2 text-xs">
+              <span className="text-amber-200">Attacks Blocked</span>
+              <span className="font-mono text-sm font-bold text-amber-300">{blockedAttacks}</span>
             </div>
           </div>
         </div>

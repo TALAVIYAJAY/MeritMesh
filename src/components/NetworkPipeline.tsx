@@ -281,7 +281,7 @@ export default function NetworkPipeline({
               Agent Conversation
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Plain-English updates from each agent as it completes its step.
+              Live updates from each agent.
             </p>
           </div>
 

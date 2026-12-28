@@ -100,6 +100,9 @@ export default function AnalyticsPanel({
   }, [trustEvents, sourceFilter, agentFilter, timeFilter, selectedJobId]);
 
   const recentDeltas = [...filteredEvents].reverse().slice(-14);
+  const gainsCount = filteredEvents.filter((e) => e.delta > 0).length;
+  const penaltyCount = filteredEvents.filter((e) => e.delta < 0).length;
+  const blockedZeroCount = filteredEvents.filter((e) => e.delta === 0).length;
   const hasActiveFilter =
     sourceFilter !== "all" || agentFilter !== "all" || timeFilter !== "all" || selectedJobId !== null;
 
@@ -120,9 +123,17 @@ export default function AnalyticsPanel({
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h3 className="text-sm font-bold text-white">Trust Score Trend &amp; History</h3>
-            <p className="text-xs text-slate-400">
-              Click any <strong>Job #</strong> badge to highlight all rows from the same run.
-            </p>
+            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px]">
+              <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 font-semibold text-emerald-300">
+                ↑ {gainsCount} gains
+              </span>
+              <span className="rounded-full bg-rose-500/15 px-2 py-0.5 font-semibold text-rose-300">
+                ↓ {penaltyCount} penalties
+              </span>
+              <span className="rounded-full bg-slate-800 px-2 py-0.5 font-semibold text-slate-300">
+                {blockedZeroCount} blocked
+              </span>
+            </div>
           </div>
 
           {/* Filter Dropdowns */}
@@ -420,7 +431,7 @@ export default function AnalyticsPanel({
                 </span>
               </h3>
               <p className="text-xs text-slate-400">
-                Shared read-only automated runs ({globalCron.schedule}) — never erased by Reset.
+                Automated runs ({globalCron.schedule}) — never erased by Reset.
               </p>
             </div>
           </div>
